@@ -4,7 +4,6 @@ import {
   FoldersIcon,
   MessageCircleIcon,
   PackagePlusIcon,
-  RadioTowerIcon,
   SquareIcon,
   WebhookIcon,
   WorkflowIcon,
@@ -15,16 +14,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 const pages = [
   {
-    description: "Call any component action via the embedded API and inspect the raw execution result.",
+    description: "Call component actions and subscribe a connected user to triggers via the embedded API, then watch signed events arrive live.",
     href: "/component-kit",
     icon: FoldersIcon,
     name: "ComponentKit Playground"
-  },
-  {
-    description: "Subscribe a connected user to component triggers and watch signed events arrive live.",
-    href: "/trigger-api",
-    icon: RadioTowerIcon,
-    name: "Trigger API Playground"
   },
   {
     description: "Dispatch application events to trigger workflows and watch how they respond.",

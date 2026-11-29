@@ -40,6 +40,7 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages. |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those two chat pages use. |
 | `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Automation Code Playground** and **Integration Code Playground** pages to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
+| `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Trigger API Playground** to verify trigger events. See [Trigger API Playground](#trigger-api-playground). Never prefix it with `NEXT_PUBLIC_`. |
 
 Example for ByteChef Cloud:
 
@@ -49,6 +50,44 @@ NEXT_PUBLIC_BYTECHEF_ENVIRONMENT=DEVELOPMENT
 ```
 
 Restart `npm run dev` after changing `.env.local`: `NEXT_PUBLIC_*` values are inlined when Next.js compiles the app.
+
+### Trigger API Playground
+
+The **Trigger API Playground** page (`/trigger-api`) subscribes the demo user to a component trigger through the
+embedded Trigger API, manages the user's subscriptions, and shows the events ByteChef delivers as they arrive. Its
+receiver, `POST /api/trigger-events`, verifies every delivery the way your backend should: the HMAC-SHA256 signature
+over the raw body, a 5 minute timestamp tolerance, and deduplication by `X-ByteChef-Delivery`. The verification lives in
+`src/lib/trigger-api/signature.ts`, written to be copied into your own backend. Events are kept in memory (the last
+100) and are lost when `npm run dev` restarts.
+
+1. Connect an integration for the demo user (for example on the **Integrations** page) whose component has triggers.
+2. ByteChef must be able to reach the receiver. It refuses webhook URLs whose host resolves to a loopback or private
+   address. Pick one:
+   - **Tunnel (works with ByteChef Cloud):** run `cloudflared tunnel --url http://localhost:3000` (or
+     `ngrok http 3000`) and use `<tunnel URL>/api/trigger-events`.
+   - **Local ByteChef:** add the host of the URL you will save to `bytechef.webhook-delivery.allowed-hosts`
+     (for example `BYTECHEF_WEBHOOKDELIVERY_ALLOWEDHOSTS=localhost,127.0.0.1`). The match is exact against the host as
+     written in the URL, so `localhost` does not cover `127.0.0.1` and the other way round. When ByteChef runs in
+     Docker, `localhost` and `127.0.0.1` are the container itself: use `http://host.docker.internal:3000/api/trigger-events`
+     and allow-list `host.docker.internal`.
+   A tunnel publishes the app on the internet. `src/proxy.ts` therefore answers `404` to every request that does not
+   come from this machine (`localhost`, `127.0.0.1` or `::1`, with no `X-Forwarded-Host` pointing elsewhere), except
+   `POST /api/trigger-events`. The pages, the live event stream and the routes that act as the demo user or with
+   `BYTECHEF_PLATFORM_API_KEY` stay reachable only locally. Still stop the tunnel when the demo is over.
+3. In ByteChef, open **Settings > Trigger Events** for the environment in `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`, save the
+   receiver URL as the webhook URL, and copy the signing secret into `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` in
+   `.env.local`. Restart `npm run dev`.
+4. Press **Send test event** in Settings. The page's **Webhook reachable** item turns green and the test event appears
+   under **Live events**.
+5. Pick the component and trigger, fill in the input and subscribe. ByteChef's trigger `inputSchema` carries the type,
+   description and required flag of each input, but not its option list, so enter option values as the ids the app
+   uses (for example a Slack channel id such as `C0123456789`), and use the **JSON** toggle for lists of objects. Make the trigger fire in the connected app and
+   watch the `trigger.event` arrive.
+
+The page calls ByteChef with the demo user's JWT, so it cannot set a per-subscription `webhookUrl` (only API-key
+callers can): every event goes to the environment webhook URL. A delivery that fails the signature check is shown in
+red with the reason and answered `401`, which ByteChef does not retry. Without a configured secret the receiver answers
+`503`, which ByteChef retries up to three times before dropping the event.
 
 ### Code playgrounds
 

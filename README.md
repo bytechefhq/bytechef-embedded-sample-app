@@ -33,6 +33,14 @@ the **Configurations** tab and create a configuration for the environment the ap
 pages are empty. The Automation Code Playground does this automatically through the `release` flag on its deploy
 request. See `front-end/README.md` for details.
 
+## Trigger API Playground
+
+The **Trigger API Playground** page subscribes the connected user to component triggers and shows the signed events
+ByteChef delivers, live. It needs ByteChef to reach the app's receiver (`/api/trigger-events`) through a tunnel, or an
+allow-listed host for a local ByteChef, and the environment's signing secret in
+`BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET`. Through a tunnel, only `POST /api/trigger-events` answers; every other route
+answers `404` to remote callers. See `front-end/README.md` for the steps.
+
 ## Field Mapping Playground
 
 The **Field Mapping Playground** page lets a connected user map the app's fields to their integration's fields in the

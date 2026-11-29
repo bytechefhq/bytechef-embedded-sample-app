@@ -1,9 +1,31 @@
 import { getToken } from "@/lib/api";
-import { BYTECHEF_APP_BASE_URL, BYTECHEF_ENVIRONMENT } from "@/lib/config";
+import { BACKEND_APP_BASE_URL, BYTECHEF_APP_BASE_URL, BYTECHEF_ENVIRONMENT } from "@/lib/config";
 import { NextResponse } from "next/server";
 
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const cause = (error as Error & { cause?: unknown }).cause;
+
+    return cause instanceof Error ? `${error.message} (${cause.message})` : error.message;
+  }
+
+  return String(error);
+}
+
 export async function forwardToByteChef(method: string, path: string, body?: string): Promise<NextResponse> {
-  const jwtToken = await getToken();
+  let jwtToken: string;
+
+  try {
+    jwtToken = await getToken();
+  } catch (error) {
+    // Answer with the reason instead of an empty 500, so the page can tell the user the token back-end is down.
+    return NextResponse.json(
+      {
+        error: `Could not get a connected-user token from ${BACKEND_APP_BASE_URL}: ${errorMessage(error)}. Is the sample back-end running?`,
+      },
+      { status: 502 }
+    );
+  }
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${jwtToken}`,
@@ -14,11 +36,20 @@ export async function forwardToByteChef(method: string, path: string, body?: str
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(`${BYTECHEF_APP_BASE_URL}/api/embedded/v1${path}`, {
-    method,
-    headers,
-    body: body || undefined,
-  });
+  let response: Response;
+
+  try {
+    response = await fetch(`${BYTECHEF_APP_BASE_URL}/api/embedded/v1${path}`, {
+      method,
+      headers,
+      body: body || undefined,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: `Could not reach ByteChef at ${BYTECHEF_APP_BASE_URL}: ${errorMessage(error)}` },
+      { status: 502 }
+    );
+  }
 
   const responseBody = await response.text();
   const responseContentType = response.headers.get("content-type") ?? "application/json";

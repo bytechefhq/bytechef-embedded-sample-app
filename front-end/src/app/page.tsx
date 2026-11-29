@@ -4,6 +4,7 @@ import {
   FoldersIcon,
   MessageCircleIcon,
   PackagePlusIcon,
+  RadioTowerIcon,
   SquareIcon,
   WebhookIcon,
   WorkflowIcon,
@@ -18,6 +19,12 @@ const pages = [
     href: "/component-kit",
     icon: FoldersIcon,
     name: "ComponentKit Playground"
+  },
+  {
+    description: "Subscribe a connected user to component triggers and watch signed events arrive live.",
+    href: "/trigger-api",
+    icon: RadioTowerIcon,
+    name: "Trigger API Playground"
   },
   {
     description: "Dispatch application events to trigger workflows and watch how they respond.",

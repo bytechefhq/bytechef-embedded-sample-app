@@ -40,7 +40,7 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages. |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those two chat pages use. |
 | `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Automation Code Playground** and **Integration Code Playground** pages to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
-| `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Trigger API Playground** to verify trigger events. See [Trigger API Playground](#trigger-api-playground). Never prefix it with `NEXT_PUBLIC_`. |
+| `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Triggers** tab of the **ComponentKit Playground** to verify trigger events. See [ComponentKit Playground: Triggers](#componentkit-playground-triggers). Never prefix it with `NEXT_PUBLIC_`. |
 
 Example for ByteChef Cloud:
 
@@ -51,9 +51,9 @@ NEXT_PUBLIC_BYTECHEF_ENVIRONMENT=DEVELOPMENT
 
 Restart `npm run dev` after changing `.env.local`: `NEXT_PUBLIC_*` values are inlined when Next.js compiles the app.
 
-### Trigger API Playground
+### ComponentKit Playground: Triggers
 
-The **Trigger API Playground** page (`/trigger-api`) subscribes the demo user to a component trigger through the
+The **Triggers** tab of the **ComponentKit Playground** (`/component-kit?tab=triggers`; `/trigger-api` redirects there) subscribes the demo user to a component trigger through the
 embedded Trigger API, manages the user's subscriptions, and shows the events ByteChef delivers as they arrive. Its
 receiver, `POST /api/trigger-events`, verifies every delivery the way your backend should: the HMAC-SHA256 signature
 over the raw body, a 5 minute timestamp tolerance, and deduplication by `X-ByteChef-Delivery`. The verification lives in
@@ -77,14 +77,14 @@ over the raw body, a 5 minute timestamp tolerance, and deduplication by `X-ByteC
 3. In ByteChef, open **Settings > Trigger Events** for the environment in `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`, save the
    receiver URL as the webhook URL, and copy the signing secret into `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` in
    `.env.local`. Restart `npm run dev`.
-4. Press **Send test event** in Settings. The page's **Webhook reachable** item turns green and the test event appears
+4. Press **Send test event** in Settings. The tab's **Webhook reachable** item turns green and the test event appears
    under **Live events**.
 5. Pick the component and trigger, fill in the input and subscribe. ByteChef's trigger `inputSchema` carries the type,
    description and required flag of each input, but not its option list, so enter option values as the ids the app
    uses (for example a Slack channel id such as `C0123456789`), and use the **JSON** toggle for lists of objects. Make the trigger fire in the connected app and
    watch the `trigger.event` arrive.
 
-The page calls ByteChef with the demo user's JWT, so it cannot set a per-subscription `webhookUrl` (only API-key
+The tab calls ByteChef with the demo user's JWT, so it cannot set a per-subscription `webhookUrl` (only API-key
 callers can): every event goes to the environment webhook URL. A delivery that fails the signature check is shown in
 red with the reason and answered `401`, which ByteChef does not retry. Without a configured secret the receiver answers
 `503`, which ByteChef retries up to three times before dropping the event.

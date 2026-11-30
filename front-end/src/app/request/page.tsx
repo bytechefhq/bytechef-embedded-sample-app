@@ -1,5 +1,6 @@
 "use client";
 
+import { type ConnectedUserWorkflowI, type RequestAutomationI, toRequestAutomations } from "@/app/request/request-automations";
 import { PrepareWorkflowCard } from "@/components/playground/prepare-workflow-card";
 import { WorkflowUuidList } from "@/components/playground/workflow-uuid-list";
 import { Button } from "@/components/ui/button";
@@ -164,6 +165,8 @@ export default function RequestPage() {
       />
 
       <FindWorkflowUuidCard onSelect={setWorkflowUuid} selectedWorkflowUuid={workflowUuid.trim()} />
+
+      <FindAutomationUuidCard onSelect={setWorkflowUuid} selectedWorkflowUuid={workflowUuid.trim()} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -455,6 +458,137 @@ function FindWorkflowUuidCard({ onSelect, selectedWorkflowUuid }: FindWorkflowUu
             }
             selectedWorkflowUuid={selectedWorkflowUuid}
             workflows={workflows}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function FindAutomationUuidCard({ onSelect, selectedWorkflowUuid }: FindWorkflowUuidCardProps) {
+  const [automations, setAutomations] = useState<RequestAutomationI[]>([]);
+  const [automationsError, setAutomationsError] = useState<string | null>(null);
+  const [automationsLoading, setAutomationsLoading] = useState(false);
+  const [enableError, setEnableError] = useState<string | null>(null);
+  const [enablingWorkflowUuid, setEnablingWorkflowUuid] = useState<string | null>(null);
+
+  const loadAutomations = useCallback(async () => {
+    setAutomationsLoading(true);
+    setAutomationsError(null);
+
+    try {
+      const response = await fetch("/api/automation/workflows");
+
+      const text = await response.text();
+
+      if (!response.ok) {
+        setAutomationsError(formatBody(text) || `HTTP ${response.status}`);
+
+        return;
+      }
+
+      setAutomations(toRequestAutomations((text ? JSON.parse(text) : []) as ConnectedUserWorkflowI[]));
+    } catch (loadError) {
+      setAutomationsError(loadError instanceof Error ? loadError.message : "Could not load automations");
+    } finally {
+      setAutomationsLoading(false);
+    }
+  }, []);
+
+  const enableAutomation = async (workflowUuid: string) => {
+    setEnableError(null);
+    setEnablingWorkflowUuid(workflowUuid);
+
+    try {
+      const response = await fetch(`/api/automation/${encodeURIComponent(workflowUuid)}/enable`, { method: "POST" });
+
+      if (!response.ok) {
+        setEnableError(formatBody(await response.text()) || `HTTP ${response.status}`);
+
+        return;
+      }
+
+      await loadAutomations();
+    } catch (enableAutomationError) {
+      setEnableError(
+        enableAutomationError instanceof Error ? enableAutomationError.message : "Could not enable the automation"
+      );
+    } finally {
+      setEnablingWorkflowUuid(null);
+    }
+  };
+
+  useEffect(() => {
+    loadAutomations();
+  }, [loadAutomations]);
+
+  const automationsByWorkflowUuid = new Map(automations.map((automation) => [automation.workflowUuid, automation]));
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <CardTitle>Or use one of the user&rsquo;s automations</CardTitle>
+
+          <CardDescription>
+            Lists the connected user&rsquo;s automations that start with the Request trigger, from{" "}
+            <code>GET /api/embedded/v1/automation/workflows</code>: workflows the user owns (copied from a template or
+            built in the Automations page) under their own UUID, and provisioned automations under the UUID of the
+            automation they point at.
+          </CardDescription>
+        </div>
+
+        <Button disabled={automationsLoading} onClick={loadAutomations} size="sm" type="button" variant="outline">
+          <RefreshCwIcon className="mr-2 size-4" />
+          Refresh
+        </Button>
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-4">
+        {automationsLoading && <p className="text-sm text-muted-foreground">Loading automations...</p>}
+
+        {automationsError && (
+          <pre className="overflow-auto rounded-md bg-red-50 p-4 text-sm text-red-700">{automationsError}</pre>
+        )}
+
+        {enableError && <pre className="overflow-auto rounded-md bg-red-50 p-4 text-sm text-red-700">{enableError}</pre>}
+
+        {!automationsLoading && !automationsError && automations.length === 0 && (
+          <p className="text-sm text-muted-foreground">The demo user has no automations with a Request trigger.</p>
+        )}
+
+        {automations.length > 0 && (
+          <WorkflowUuidList
+            onSelect={onSelect}
+            renderActions={(workflow) => {
+              const automation = automationsByWorkflowUuid.get(workflow.workflowUuid);
+
+              return (
+                <>
+                  <span className="text-xs text-muted-foreground">
+                    {automation?.kind === "REFERENCE" ? "Provisioned" : "Own workflow"}
+                  </span>
+
+                  {automation?.enabled ? (
+                    <span className="text-xs text-muted-foreground">Enabled</span>
+                  ) : (
+                    <Button
+                      disabled={enablingWorkflowUuid !== null}
+                      onClick={() => enableAutomation(workflow.workflowUuid)}
+                      size="sm"
+                      type="button"
+                    >
+                      {enablingWorkflowUuid === workflow.workflowUuid && (
+                        <Loader2Icon className="mr-2 size-4 animate-spin" />
+                      )}
+                      Enable
+                    </Button>
+                  )}
+                </>
+              );
+            }}
+            selectedWorkflowUuid={selectedWorkflowUuid}
+            workflows={automations}
           />
         )}
       </CardContent>

@@ -62,9 +62,12 @@ Every call below acts as the demo user. Replace the hosts, the environment and t
 `front-end/.env.local`; the defaults are shown.
 
 1. Get the demo user's token from the sample back-end (`POST /api/token`), then create the `sampleApp` connection
-   (`POST /api/embedded/v1/components/sampleApp/connections`). The answer holds the connection `id`. `baseUrl` is this
-   app as ByteChef reaches it, and `signingSecret` is the whole secret, `whsec_` prefix included; put the same value in
-   `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET`.
+   (`POST /api/embedded/v1/components/sampleApp/connections`). The answer is the connection id. `baseUrl` is this app
+   as ByteChef reaches it, and `signingSecret` is the whole secret, `whsec_` prefix included; put the same value in
+   `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET`. When ByteChef runs in Docker, `baseUrl` is
+   `http://host.docker.internal:3000`; for ByteChef Cloud, use a tunnel. From any host other than the machine the app
+   runs on, `front-end/src/proxy.ts` lets through only the signed `POST`s to `/api/workflow-builder-agent/results` and
+   `/api/workflow-builder-agent/replies`.
 
    ```bash
    TOKEN=$(curl -s -X POST http://localhost:3001/api/token \
@@ -77,25 +80,38 @@ Every call below acts as the demo user. Replace the hosts, the environment and t
        "parameters":{"baseUrl":"<this app, as ByteChef reaches it>","signingSecret":"whsec_<your secret>"}}'
    ```
 
-2. Import the agent workflow (copy it from the **Agent in ByteChef** setup card) into an admin Embedded project, and note
-   its workflow UUID. Provision a reference to it for the demo user, through the sample app's proxy
-   (`POST /api/embedded/v1/automation/workflow-templates/{workflowUuid}/provision` in ByteChef). It answers `204`.
+2. Import the agent workflow (copy it from the **Agent in ByteChef** setup card) into an admin Embedded automation
+   project, note its workflow UUID and publish the project. Then release it to the environment in
+   `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`: on the project's **Configurations** tab create a configuration for that
+   environment, enabled, pinned to the published version and with the agent workflow switched on, and on that
+   configuration provide your Anthropic connection for the agent workflow's model, so the demo user needs no LLM key.
+   Without the release, provisioning fails because the workflow is not released to the user. See
+   [Release templates to the environment](../front-end/README.md#code-playgrounds) in the front-end README.
+
+3. Provision a reference to it for the demo user, through the sample app's proxy
+   (`POST /api/embedded/v1/automation/workflow-templates/{workflowUuid}/provision` in ByteChef), with the imported
+   workflow's UUID and the connection id. It answers `204`.
 
    ```bash
    curl -X POST http://localhost:3000/api/automation/<agent workflow uuid>/provision \
      -H 'Content-Type: application/json' -d '{"connections":{"sampleApp":<connection id>}}'
    ```
 
-3. List the demo user's workflows (`GET /api/embedded/v1/automation/workflows`). The entry whose `kind` is `REFERENCE`
-   and whose `automationUuid` is the imported workflow's UUID is the reference; its `workflowUuid` is the value for
-   `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID`.
+4. Enable the reference (`POST /api/embedded/v1/automation/workflows/{workflowUuid}/enable`), again with the imported
+   workflow's UUID, and put that UUID in `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID`. ByteChef finds a reference by the
+   UUID of the workflow it points to.
+
+   ```bash
+   curl -X POST http://localhost:3000/api/automation/<agent workflow uuid>/enable
+   ```
+
+   To check, optionally, list the demo user's workflows (`GET /api/embedded/v1/automation/workflows`): the reference is
+   the entry whose `kind` is `REFERENCE` and whose `automationUuid` is the imported workflow's UUID.
 
    ```bash
    curl http://localhost:3000/api/automation/workflows
    ```
 
-4. Enable the reference (`POST /api/embedded/v1/automation/workflows/{workflowUuid}/enable`).
-
-   ```bash
-   curl -X POST http://localhost:3000/api/automation/<reference workflowUuid>/enable
-   ```
+In the **Agent in ByteChef** mode each chat message starts a new, stateless run of the agent, so the sample app cannot
+check that the user confirmed turning a workflow on or deleting it: there the rule that the agent asks first is in its
+prompt only. The **Agent in this app** mode enforces it on the app's server.

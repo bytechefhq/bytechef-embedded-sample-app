@@ -29,9 +29,10 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
   const [messages, setMessages] = useState<ChatMessageI[]>([]);
   const [thinking, setThinking] = useState(false);
 
+  const chatAbortControllerRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const onAgentReplyRef = useRef(onAgentReply);
-  const unmountedRef = useRef(false);
+  const sendingRef = useRef(false);
 
   onAgentReplyRef.current = onAgentReply;
 
@@ -39,13 +40,10 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
     setMessages((currentMessages) => [...currentMessages, { id: crypto.randomUUID(), role, text }]);
   };
 
-  const fetchReply = async (requestId: string): Promise<string | null> => {
-    if (unmountedRef.current) {
-      throw new Error(CHAT_STOPPED_MESSAGE);
-    }
-
+  const fetchReply = async (requestId: string, signal: AbortSignal | undefined): Promise<string | null> => {
     const response = await fetch(`/api/workflow-builder-agent/replies?requestId=${encodeURIComponent(requestId)}`, {
       cache: "no-store",
+      signal,
     });
 
     if (!response.ok) {
@@ -60,9 +58,13 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
   const sendMessage = async () => {
     const message = draft.trim();
 
-    if (!message || thinking) {
+    if (!message || sendingRef.current) {
       return;
     }
+
+    sendingRef.current = true;
+
+    const chatSignal = chatAbortControllerRef.current?.signal;
 
     const recentMessages = messages
       .filter((chatMessage) => chatMessage.role !== "error")
@@ -79,6 +81,7 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
         body: JSON.stringify({ message, recentMessages }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
+        signal: chatSignal,
       });
 
       if (!startResponse.ok) {
@@ -89,9 +92,15 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
 
       const { requestId }: { requestId: string } = await startResponse.json();
 
-      const reply = await waitForReply(requestId, fetchReply, Date.now, sleep);
+      const reply = await waitForReply(
+        requestId,
+        (pendingRequestId) => fetchReply(pendingRequestId, chatSignal),
+        Date.now,
+        sleep,
+        chatSignal
+      );
 
-      if (unmountedRef.current) {
+      if (chatSignal?.aborted) {
         return;
       }
 
@@ -99,11 +108,13 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
 
       onAgentReplyRef.current();
     } catch (error) {
-      if (!unmountedRef.current) {
+      if (!chatSignal?.aborted) {
         appendMessage("error", error instanceof Error ? error.message : String(error));
       }
     } finally {
-      if (!unmountedRef.current) {
+      sendingRef.current = false;
+
+      if (!chatSignal?.aborted) {
         setThinking(false);
       }
     }
@@ -128,10 +139,12 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
   }, [messages, thinking]);
 
   useEffect(() => {
-    unmountedRef.current = false;
+    const chatAbortController = new AbortController();
+
+    chatAbortControllerRef.current = chatAbortController;
 
     return () => {
-      unmountedRef.current = true;
+      chatAbortController.abort(new Error(CHAT_STOPPED_MESSAGE));
     };
   }, []);
 

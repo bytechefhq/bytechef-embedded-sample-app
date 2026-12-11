@@ -220,6 +220,46 @@ describe("workflow builder agent routes", () => {
     expect(await response.json()).toEqual([{ id: 1, status: "COMPLETED" }]);
   });
 
+  it("refreshesTheMemoisedListForAWorkflowCreatedAfterItWasFetched", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ id: 1 }]));
+
+    await listExecutions(new Request("http://localhost:3000"), { params: Promise.resolve({ workflowUuid: "wf-1" }) });
+
+    forwardMock.mockResolvedValueOnce(
+      NextResponse.json([
+        { name: "Daily report", workflowUuid: "wf-1" },
+        { name: "New one", workflowUuid: "wf-2" },
+      ])
+    );
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ id: 2 }]));
+
+    const response = await listExecutions(new Request("http://localhost:3000"), {
+      params: Promise.resolve({ workflowUuid: "wf-2" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([{ id: 2 }]);
+    expect(forwardMock).toHaveBeenCalledTimes(4);
+    expect(forwardedToolBody(2).name).toBe("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS");
+  });
+
+  it("answers404WhenTheRefreshedListStillLacksTheWorkflow", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ id: 1 }]));
+
+    await listExecutions(new Request("http://localhost:3000"), { params: Promise.resolve({ workflowUuid: "wf-1" }) });
+
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
+
+    const response = await listExecutions(new Request("http://localhost:3000"), {
+      params: Promise.resolve({ workflowUuid: "wf-other" }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(forwardMock).toHaveBeenCalledTimes(3);
+  });
+
   it("answers404ForExecutionsOfAWorkflowOutsideTheGroup", async () => {
     forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
 

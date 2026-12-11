@@ -127,7 +127,7 @@ describe("workflow builder agent routes", () => {
     forwardMock.mockResolvedValueOnce(
       NextResponse.json({
         confirmationToken: "tok",
-        message: "Ask the user to confirm turning on Daily report.",
+        message: "Ask the user to confirm turning on Daily report. Do not call this tool again until the user has answered.",
         workflowUuid: "wf-1",
       })
     );
@@ -178,6 +178,15 @@ describe("workflow builder agent routes", () => {
     expect(forwardMock).toHaveBeenCalledTimes(1);
     expect(forwardedToolBody(0).name).toBe("CONNECTEDUSERWORKFLOW_DISABLE_WORKFLOW");
     expect(await response.json()).toEqual({ message: "Paused." });
+  });
+
+  it("makesOneCallToDisableEvenWhenTheAnswerCarriesAToken", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json({ confirmationToken: "tok", message: "Paused." }));
+
+    const response = await postWorkflowAction(workflowActionRequest({ action: "disable", workflowUuid: "wf-1" }));
+
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+    expect(await response.json()).toEqual({ confirmationToken: "tok", message: "Paused." });
   });
 
   it("rejectsAnUnknownWorkflowAction", async () => {

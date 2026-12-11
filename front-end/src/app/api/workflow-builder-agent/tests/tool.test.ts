@@ -22,7 +22,7 @@ describe("listGroupWorkflowsMemoised", () => {
     const answers = await Promise.all(Array.from({ length: 8 }, () => listGroupWorkflowsMemoised(() => 0)));
 
     expect(forwardMock).toHaveBeenCalledTimes(1);
-    expect(answers.every((answer) => answer === answers[0])).toBe(true);
+    expect(answers.every((entry) => entry.answer === answers[0].answer)).toBe(true);
   });
 
   it("reusesTheAnswerUntilItExpires", async () => {
@@ -49,8 +49,8 @@ describe("listGroupWorkflowsMemoised", () => {
     const failed = await listGroupWorkflowsMemoised(() => 0);
     const recovered = await listGroupWorkflowsMemoised(() => 1);
 
-    expect(failed.status).toBe(502);
-    expect(recovered.status).toBe(200);
+    expect(failed.answer.status).toBe(502);
+    expect(recovered.answer.status).toBe(200);
     expect(forwardMock).toHaveBeenCalledTimes(2);
   });
 });

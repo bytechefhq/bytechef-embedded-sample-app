@@ -41,26 +41,38 @@ export function listGroupWorkflows(): Promise<ToolAnswerType> {
   return callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
 }
 
-export async function listGroupWorkflowsMemoised(nowMillis: () => number = Date.now): Promise<ToolAnswerType> {
-  if (cachedAnswer && nowMillis() < cachedAnswer.expiresAtMillis) {
-    return cachedAnswer.answer;
-  }
+function fetchAndMemoise(nowMillis: () => number): Promise<ToolAnswerType> {
+  const fetching = listGroupWorkflows()
+    .then((answer) => {
+      if (isSuccess(answer)) {
+        cachedAnswer = { answer, expiresAtMillis: nowMillis() + GROUP_WORKFLOWS_CACHE_MILLIS };
+      }
 
-  if (!inFlightAnswer) {
-    inFlightAnswer = listGroupWorkflows()
-      .then((answer) => {
-        if (isSuccess(answer)) {
-          cachedAnswer = { answer, expiresAtMillis: nowMillis() + GROUP_WORKFLOWS_CACHE_MILLIS };
-        }
-
-        return answer;
-      })
-      .finally(() => {
+      return answer;
+    })
+    .finally(() => {
+      if (inFlightAnswer === fetching) {
         inFlightAnswer = null;
-      });
+      }
+    });
+
+  inFlightAnswer = fetching;
+
+  return fetching;
+}
+
+export async function listGroupWorkflowsMemoised(
+  nowMillis: () => number = Date.now
+): Promise<{ answer: ToolAnswerType; memoised: boolean }> {
+  if (cachedAnswer && nowMillis() < cachedAnswer.expiresAtMillis) {
+    return { answer: cachedAnswer.answer, memoised: true };
   }
 
-  return inFlightAnswer;
+  return { answer: await (inFlightAnswer ?? fetchAndMemoise(nowMillis)), memoised: false };
+}
+
+export function refreshGroupWorkflows(nowMillis: () => number = Date.now): Promise<ToolAnswerType> {
+  return fetchAndMemoise(nowMillis);
 }
 
 export function resetGroupWorkflowsMemoForTests(): void {

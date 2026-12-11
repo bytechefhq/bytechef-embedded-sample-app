@@ -1,5 +1,5 @@
 import { forwardToByteChef } from "@/app/api/automation/forward";
-import { listGroupWorkflowsMemoised } from "@/app/api/workflow-builder-agent/tool";
+import { listGroupWorkflowsMemoised, refreshGroupWorkflows } from "@/app/api/workflow-builder-agent/tool";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,18 @@ export async function GET(
 ): Promise<NextResponse> {
   const { workflowUuid } = await context.params;
 
-  const listAnswer = await listGroupWorkflowsMemoised();
+  const memoisedList = await listGroupWorkflowsMemoised();
+
+  let listAnswer = memoisedList.answer;
+
+  if (
+    memoisedList.memoised &&
+    listAnswer.status >= 200 &&
+    listAnswer.status < 300 &&
+    !listsWorkflow(listAnswer.body, workflowUuid)
+  ) {
+    listAnswer = await refreshGroupWorkflows();
+  }
 
   if (listAnswer.status < 200 || listAnswer.status >= 300) {
     return NextResponse.json(listAnswer.body, { status: listAnswer.status });

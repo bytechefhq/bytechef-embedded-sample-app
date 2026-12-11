@@ -12,7 +12,8 @@ export const TOOL_API_TIMEOUT_MILLIS = 290_000;
 
 export const UNCONFIRMED_TOKEN_ERROR =
   "This confirmationToken was not returned in an earlier turn of this chat, so the user has not confirmed it. Call " +
-  "the tool without a confirmationToken, ask the user to confirm, and use the token only after the user says yes.";
+  "the tool without a confirmationToken, ask the user to confirm, and use the token only after the user says yes. If " +
+  "a tool returned a confirmationToken before the user's latest message, use that token.";
 
 const TIMEOUT_ERROR_NAMES = ["AbortError", "TimeoutError"];
 

@@ -8,14 +8,19 @@ vi.mock("server-only", () => ({}));
 
 import { POST } from "@/app/api/workflow-builder-agent/chat-bytechef/route";
 
+const CHAT_BYTECHEF_URL = "http://localhost/api/workflow-builder-agent/chat-bytechef";
+
+function postRequest(body: string, contentType: string = "application/json"): Request {
+  return new Request(CHAT_BYTECHEF_URL, { body, headers: { "Content-Type": contentType }, method: "POST" });
+}
+
 function chatRequest(): Request {
-  return new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", {
-    body: JSON.stringify({
+  return postRequest(
+    JSON.stringify({
       message: "Build a daily report",
       recentMessages: [{ role: "user", text: "Hi" }],
-    }),
-    method: "POST",
-  });
+    })
+  );
 }
 
 describe("chat-bytechef route", () => {
@@ -65,7 +70,7 @@ describe("chat-bytechef route", () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
 
     const response = await POST(
-      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", { body: "{", method: "POST" })
+      postRequest("{")
     );
 
     expect(response.status).toBe(400);
@@ -77,10 +82,7 @@ describe("chat-bytechef route", () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
 
     const response = await POST(
-      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", {
-        body: JSON.stringify({ recentMessages: [] }),
-        method: "POST",
-      })
+      postRequest(JSON.stringify({ recentMessages: [] }))
     );
 
     expect(response.status).toBe(400);
@@ -91,10 +93,7 @@ describe("chat-bytechef route", () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
 
     const response = await POST(
-      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", {
-        body: JSON.stringify({ message: "Hi", recentMessages: [{ role: "user" }] }),
-        method: "POST",
-      })
+      postRequest(JSON.stringify({ message: "Hi", recentMessages: [{ role: "user" }] }))
     );
 
     expect(response.status).toBe(400);
@@ -105,7 +104,7 @@ describe("chat-bytechef route", () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
 
     const response = await POST(
-      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", { body: "null", method: "POST" })
+      postRequest("null")
     );
 
     expect(response.status).toBe(400);
@@ -120,5 +119,38 @@ describe("chat-bytechef route", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: "down" });
+  });
+
+  it("explainsAnEmpty404OnStart", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+    forwardMock.mockResolvedValue(new NextResponse(null, { status: 404 }));
+
+    const response = await POST(chatRequest());
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error:
+        "The agent reference was not found or is not enabled. " +
+        "Check WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID and the environment.",
+    });
+  });
+
+  it("passesThroughA404WithABody", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+    forwardMock.mockResolvedValue(NextResponse.json({ detail: "No request trigger" }, { status: 404 }));
+
+    const response = await POST(chatRequest());
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ detail: "No request trigger" });
+  });
+
+  it("rejectsABodyThatIsNotJsonContent", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+
+    const response = await POST(postRequest(JSON.stringify({ message: "Hi", recentMessages: [] }), "text/plain"));
+
+    expect(response.status).toBe(415);
+    expect(forwardMock).not.toHaveBeenCalled();
   });
 });

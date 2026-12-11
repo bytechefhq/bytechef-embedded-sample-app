@@ -16,6 +16,8 @@ public final class SignedPost {
 
     public static final String SIGNATURE_HEADER = "X-ByteChef-Signature";
 
+    public static final String STATUS_CODE = "statusCode";
+
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
     private static final HexFormat HEX_FORMAT = HexFormat.of();

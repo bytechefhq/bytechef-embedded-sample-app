@@ -17,7 +17,6 @@ import org.bytechef.sampleapp.util.SignedPost;
 public final class SendReplyAction {
 
     public static final String REPLY = "reply";
-    public static final String STATUS_CODE = "statusCode";
     public static final String REQUEST_ID = "requestId";
 
     public static final ModifiableActionDefinition ACTION_DEFINITION = action("sendReply")
@@ -30,7 +29,7 @@ public final class SendReplyAction {
             string(REPLY)
                 .label("Reply")
                 .required(true))
-        .output(outputSchema(object().properties(integer(STATUS_CODE))))
+        .output(outputSchema(object().properties(integer(SignedPost.STATUS_CODE))))
         .perform(SendReplyAction::perform);
 
     private SendReplyAction() {
@@ -49,6 +48,6 @@ public final class SendReplyAction {
             connectionParameters.getRequiredString(SampleAppConnection.SIGNING_SECRET),
             "/api/workflow-builder-agent/replies", fields);
 
-        return Map.of(STATUS_CODE, statusCode);
+        return Map.of(SignedPost.STATUS_CODE, statusCode);
     }
 }

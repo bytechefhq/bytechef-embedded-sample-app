@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Map;
 import org.bytechef.sampleapp.FakeActionContext;
 import org.bytechef.sampleapp.connection.SampleAppConnection;
+import org.bytechef.sampleapp.util.SignedPost;
 import org.junit.jupiter.api.Test;
 
 class SampleAppActionsTest {
@@ -22,7 +23,7 @@ class SampleAppActionsTest {
                 Map.of(SendResultAction.GROUP, "playground", SendResultAction.RESULT, "done")),
             FakeActionContext.parameters(CONNECTION_VALUES), fakeActionContext.actionContext());
 
-        assertEquals(Map.of(SendResultAction.STATUS_CODE, 200), output);
+        assertEquals(Map.of(SignedPost.STATUS_CODE, 200), output);
         assertEquals("http://sample.test/api/workflow-builder-agent/results", fakeActionContext.url());
     }
 
@@ -35,7 +36,7 @@ class SampleAppActionsTest {
                 Map.of(SendReplyAction.REQUEST_ID, "request-1", SendReplyAction.REPLY, "Built it.")),
             FakeActionContext.parameters(CONNECTION_VALUES), fakeActionContext.actionContext());
 
-        assertEquals(Map.of(SendReplyAction.STATUS_CODE, 201), output);
+        assertEquals(Map.of(SignedPost.STATUS_CODE, 201), output);
         assertEquals("http://sample.test/api/workflow-builder-agent/replies", fakeActionContext.url());
     }
 

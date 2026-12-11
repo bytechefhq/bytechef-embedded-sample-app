@@ -21,6 +21,26 @@ describe("proxy", () => {
     expect(isBlocked(proxy(request("POST", "https://demo.trycloudflare.com/api/trigger-events")))).toBe(false);
   });
 
+  it("letsTheWorkflowBuilderAgentReceiversThroughFromATunnel", () => {
+    expect(isBlocked(proxy(request("POST", "https://demo.trycloudflare.com/api/workflow-builder-agent/results")))).toBe(
+      false
+    );
+    expect(isBlocked(proxy(request("POST", "https://demo.trycloudflare.com/api/workflow-builder-agent/replies")))).toBe(
+      false
+    );
+  });
+
+  it("blocksTheOtherWorkflowBuilderAgentRoutesFromATunnel", () => {
+    const tunnelUrl = "https://demo.trycloudflare.com/api/workflow-builder-agent";
+
+    expect(isBlocked(proxy(request("GET", `${tunnelUrl}/results`)))).toBe(true);
+    expect(isBlocked(proxy(request("GET", `${tunnelUrl}/replies?requestId=r1`)))).toBe(true);
+    expect(isBlocked(proxy(request("POST", `${tunnelUrl}/workflows`)))).toBe(true);
+    expect(isBlocked(proxy(request("POST", `${tunnelUrl}/chat-local`)))).toBe(true);
+    expect(isBlocked(proxy(request("POST", `${tunnelUrl}/chat-bytechef`)))).toBe(true);
+    expect(isBlocked(proxy(request("POST", `${tunnelUrl}/results/extra`)))).toBe(true);
+  });
+
   it("blocksEverythingElseFromATunnel", () => {
     expect(isBlocked(proxy(request("GET", "https://demo.trycloudflare.com/api/trigger-events/stream")))).toBe(true);
     expect(isBlocked(proxy(request("DELETE", "https://demo.trycloudflare.com/api/trigger-events")))).toBe(true);
@@ -39,5 +59,11 @@ describe("proxy", () => {
   it("treatsHostDockerInternalAsRemote", () => {
     expect(isBlocked(proxy(request("GET", "http://host.docker.internal:3000/trigger-api")))).toBe(true);
     expect(isBlocked(proxy(request("POST", "http://host.docker.internal:3000/api/trigger-events")))).toBe(false);
+    expect(
+      isBlocked(proxy(request("POST", "http://host.docker.internal:3000/api/workflow-builder-agent/results")))
+    ).toBe(false);
+    expect(
+      isBlocked(proxy(request("POST", "http://host.docker.internal:3000/api/workflow-builder-agent/replies")))
+    ).toBe(false);
   });
 });

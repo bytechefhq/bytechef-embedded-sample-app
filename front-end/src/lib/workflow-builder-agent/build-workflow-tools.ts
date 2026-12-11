@@ -17,12 +17,23 @@ interface ByteChefToolI {
   type: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type WorkflowToolsType = Record<string, Tool<any, any>>;
+
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && TIMEOUT_ERROR_NAMES.includes(error.name);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function buildWorkflowTools(fetchImplementation: typeof fetch): Promise<Record<string, Tool<any, any>>> {
+function toolApiSignal(requestSignal: AbortSignal | undefined): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(TOOL_API_TIMEOUT_MILLIS);
+
+  return requestSignal ? AbortSignal.any([requestSignal, timeoutSignal]) : timeoutSignal;
+}
+
+export async function buildWorkflowTools(
+  fetchImplementation: typeof fetch,
+  requestSignal?: AbortSignal
+): Promise<WorkflowToolsType> {
   const jwtToken = await getToken();
   const toolApiUrl = `${BYTECHEF_APP_BASE_URL}/api/embedded/v1/${encodeURIComponent(BYTECHEF_EXTERNAL_USER_ID)}/tools`;
 
@@ -32,7 +43,7 @@ export async function buildWorkflowTools(fetchImplementation: typeof fetch): Pro
     listingResponse = await fetchImplementation(`${toolApiUrl}?components=connectedUserWorkflow`, {
       headers: { Authorization: `Bearer ${jwtToken}`, "X-Environment": BYTECHEF_ENVIRONMENT },
       method: "GET",
-      signal: AbortSignal.timeout(TOOL_API_TIMEOUT_MILLIS),
+      signal: toolApiSignal(requestSignal),
     });
   } catch (error) {
     console.error("Failed to fetch workflow tools:", error);
@@ -72,13 +83,17 @@ export async function buildWorkflowTools(fetchImplementation: typeof fetch): Pro
                   "X-Environment": BYTECHEF_ENVIRONMENT,
                 },
                 method: "POST",
-                signal: AbortSignal.timeout(TOOL_API_TIMEOUT_MILLIS),
+                signal: toolApiSignal(requestSignal),
               });
 
               responseOk = executeResponse.ok;
               responseStatus = executeResponse.status;
               responseText = await executeResponse.text();
             } catch (error) {
+              if (requestSignal?.aborted) {
+                throw error;
+              }
+
               if (isTimeout(error)) {
                 return { error: "The request to ByteChef timed out." };
               }

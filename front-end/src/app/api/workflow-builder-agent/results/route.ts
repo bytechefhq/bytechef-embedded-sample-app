@@ -21,7 +21,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: signatureCheck.reason }, { status: 401 });
   }
 
-  let payload: { group?: unknown; result?: unknown };
+  let payload: { group?: unknown; result?: unknown } | null;
 
   try {
     payload = JSON.parse(rawBody);
@@ -29,8 +29,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Body is not valid JSON" }, { status: 400 });
   }
 
-  if (typeof payload.group !== "string" || typeof payload.result !== "string") {
+  if (typeof payload?.group !== "string" || typeof payload?.result !== "string") {
     return NextResponse.json({ error: "group and result are required strings" }, { status: 400 });
+  }
+
+  if (payload.group !== WORKFLOW_BUILDER_GROUP) {
+    return NextResponse.json({ error: `group must be ${WORKFLOW_BUILDER_GROUP}` }, { status: 400 });
   }
 
   recordResult({ group: payload.group, result: payload.result });

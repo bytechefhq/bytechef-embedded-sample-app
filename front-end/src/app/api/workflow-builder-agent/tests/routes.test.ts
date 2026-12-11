@@ -203,9 +203,76 @@ describe("workflow builder agent routes", () => {
     expect(forwardMock).not.toHaveBeenCalled();
   });
 
-  it("forwardsTheExecutionsPath", async () => {
-    await listExecutions(new Request("http://localhost:3000"), { params: Promise.resolve({ workflowUuid: "wf-1" }) });
+  it("forwardsTheExecutionsPathForAWorkflowOfTheGroup", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ id: 1, status: "COMPLETED" }]));
 
-    expect(forwardMock).toHaveBeenCalledWith("GET", "/automation/workflows/wf-1/executions");
+    const response = await listExecutions(new Request("http://localhost:3000"), {
+      params: Promise.resolve({ workflowUuid: "wf-1" }),
+    });
+
+    expect(forwardMock).toHaveBeenCalledTimes(2);
+    expect(forwardedToolBody(0).name).toBe("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS");
+    expect(forwardedToolBody(0).parameters).toMatchObject({ group: "workflow-builder-playground", scope: "GROUP" });
+    expect(forwardMock).toHaveBeenLastCalledWith("GET", "/automation/workflows/wf-1/executions");
+    expect(await response.json()).toEqual([{ id: 1, status: "COMPLETED" }]);
+  });
+
+  it("answers404ForExecutionsOfAWorkflowOutsideTheGroup", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json([{ name: "Daily report", workflowUuid: "wf-1" }]));
+
+    const response = await listExecutions(new Request("http://localhost:3000"), {
+      params: Promise.resolve({ workflowUuid: "wf-other" }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("passesThroughAFailedListBeforeExecutions", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json({ error: "down" }, { status: 502 }));
+
+    const response = await listExecutions(new Request("http://localhost:3000"), {
+      params: Promise.resolve({ workflowUuid: "wf-1" }),
+    });
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "down" });
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejectsAResultForAnotherGroup", async () => {
+    const response = await postResult(signedRequest({ group: "other-group", result: "done" }));
+
+    expect(response.status).toBe(400);
+    expect(await (await listResultsRoute()).json()).toEqual([]);
+  });
+
+  it("rejectsASignedResultWhoseBodyIsNotAnObject", async () => {
+    const response = await postResult(signedRequest(null));
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejectsASignedReplyWhoseBodyIsNotAnObject", async () => {
+    const response = await postReply(signedRequest(null));
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejectsAWorkflowActionWhoseBodyIsNotAnObject", async () => {
+    const response = await postWorkflowAction(workflowActionRequest(null));
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
+  it("rejectsAWorkflowActionWhoseBodyIsNotJson", async () => {
+    const response = await postWorkflowAction(
+      new Request("http://localhost:3000/api/workflow-builder-agent/workflows", { body: "{", method: "POST" })
+    );
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
   });
 });

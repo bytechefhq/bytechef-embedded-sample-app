@@ -20,7 +20,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: signatureCheck.reason }, { status: 401 });
   }
 
-  let payload: { reply?: unknown; requestId?: unknown };
+  let payload: { reply?: unknown; requestId?: unknown } | null;
 
   try {
     payload = JSON.parse(rawBody);
@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Body is not valid JSON" }, { status: 400 });
   }
 
-  if (typeof payload.requestId !== "string" || typeof payload.reply !== "string") {
+  if (typeof payload?.requestId !== "string" || typeof payload?.reply !== "string") {
     return NextResponse.json({ error: "requestId and reply are required strings" }, { status: 400 });
   }
 

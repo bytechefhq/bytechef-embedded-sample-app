@@ -8,15 +8,26 @@ export async function waitForReply(
   requestId: string,
   fetchReply: (requestId: string) => Promise<string | null>,
   nowMillis: () => number,
-  sleep: (millis: number) => Promise<void>
+  sleep: (millis: number) => Promise<void>,
+  signal?: AbortSignal
 ): Promise<string> {
   const startedAtMillis = nowMillis();
 
   while (nowMillis() - startedAtMillis < REPLY_TIMEOUT_MILLIS) {
-    const reply = await fetchReply(requestId);
+    signal?.throwIfAborted();
 
-    if (reply !== null) {
-      return reply;
+    try {
+      const reply = await fetchReply(requestId);
+
+      if (reply !== null) {
+        return reply;
+      }
+    } catch (error) {
+      if (signal?.aborted) {
+        throw error;
+      }
+
+      console.warn("Polling for the agent reply failed, trying again:", error);
     }
 
     await sleep(POLL_INTERVAL_MILLIS);

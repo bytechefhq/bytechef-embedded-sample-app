@@ -14,7 +14,15 @@ export function stripFixedParameters(schema: JSONSchema7): JSONSchema7 {
   }
 
   if (schema.required) {
-    strippedSchema.required = schema.required.filter((propertyName) => !FIXED_PARAMETER_NAMES.includes(propertyName));
+    const requiredPropertyNames = schema.required.filter(
+      (propertyName) => !FIXED_PARAMETER_NAMES.includes(propertyName)
+    );
+
+    if (requiredPropertyNames.length) {
+      strippedSchema.required = requiredPropertyNames;
+    } else {
+      delete strippedSchema.required;
+    }
   }
 
   return strippedSchema;

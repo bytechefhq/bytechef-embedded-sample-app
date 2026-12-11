@@ -1,4 +1,5 @@
 import { callWorkflowTool, listGroupWorkflows } from "@/app/api/workflow-builder-agent/tool";
+import { rejectNonJsonContentType } from "@/lib/workflow-builder-agent/json-content-type";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,12 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  const contentTypeRejection = rejectNonJsonContentType(request);
+
+  if (contentTypeRejection) {
+    return contentTypeRejection;
+  }
+
   let payload: { action?: unknown; workflowUuid?: unknown } | null;
 
   try {

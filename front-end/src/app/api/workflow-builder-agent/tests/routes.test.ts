@@ -14,6 +14,7 @@ import { GET as listExecutions } from "@/app/api/workflow-builder-agent/workflow
 import { resetGroupWorkflowsMemoForTests } from "@/app/api/workflow-builder-agent/tool";
 import { resetReplyStoreForTests } from "@/lib/workflow-builder-agent/reply-store";
 import { resetResultStoreForTests } from "@/lib/workflow-builder-agent/result-store";
+import { resetSignatureReplayGuardForTests } from "@/lib/workflow-builder-agent/signature-replay-guard";
 
 const forwardMock = vi.mocked(forwardToByteChef);
 
@@ -25,7 +26,7 @@ function signedRequest(body: unknown, secret: string = SECRET, timestampMillis: 
 
   return new Request("http://localhost:3000/api/workflow-builder-agent", {
     body: rawBody,
-    headers: { "X-ByteChef-Signature": `t=${timestampMillis},v1=${signature}` },
+    headers: { "Content-Type": "application/json", "X-ByteChef-Signature": `t=${timestampMillis},v1=${signature}` },
     method: "POST",
   });
 }
@@ -33,6 +34,7 @@ function signedRequest(body: unknown, secret: string = SECRET, timestampMillis: 
 function workflowActionRequest(body: unknown): Request {
   return new Request("http://localhost:3000/api/workflow-builder-agent/workflows", {
     body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
     method: "POST",
   });
 }
@@ -47,6 +49,7 @@ describe("workflow builder agent routes", () => {
 
     resetResultStoreForTests();
     resetReplyStoreForTests();
+    resetSignatureReplayGuardForTests();
     resetGroupWorkflowsMemoForTests();
     forwardMock.mockReset();
     forwardMock.mockImplementation(async () => NextResponse.json({}));
@@ -61,6 +64,80 @@ describe("workflow builder agent routes", () => {
 
     expect(listed).toHaveLength(1);
     expect(listed[0].result).toBe("done");
+  });
+
+  it("rejectsAReplayedResult", async () => {
+    const signedResult = signedRequest({ group: "workflow-builder-playground", result: "done" });
+    const replayedResult = signedResult.clone();
+
+    expect((await postResult(signedResult)).status).toBe(200);
+
+    const response = await postResult(replayedResult);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "This request was already received" });
+    expect(await (await listResultsRoute()).json()).toHaveLength(1);
+  });
+
+  it("rejectsAReplayedReply", async () => {
+    const signedReply = signedRequest({ reply: "Built it.", requestId: "r1" });
+    const replayedReply = signedReply.clone();
+
+    expect((await postReply(signedReply)).status).toBe(200);
+
+    const url = "http://localhost:3000/api/workflow-builder-agent/replies?requestId=r1";
+
+    expect(await (await listReplies(new Request(url))).json()).toEqual({ reply: "Built it." });
+    expect((await postReply(replayedReply)).status).toBe(409);
+    expect(await (await listReplies(new Request(url))).json()).toEqual({ reply: null });
+  });
+
+  it("acceptsASignedRepeatOfTheSameResultWithANewTimestamp", async () => {
+    const body = { group: "workflow-builder-playground", result: "done" };
+
+    expect((await postResult(signedRequest(body, SECRET, Date.now() - 1000))).status).toBe(200);
+    expect((await postResult(signedRequest(body))).status).toBe(200);
+  });
+
+  it("rejectsAResultThatIsNotJsonContent", async () => {
+    const signedResult = signedRequest({ group: "workflow-builder-playground", result: "done" });
+
+    signedResult.headers.set("Content-Type", "text/plain");
+
+    const response = await postResult(signedResult);
+
+    expect(response.status).toBe(415);
+    expect(await (await listResultsRoute()).json()).toEqual([]);
+  });
+
+  it("rejectsAReplyThatIsNotJsonContent", async () => {
+    const signedReply = signedRequest({ reply: "hi", requestId: "r1" });
+
+    signedReply.headers.delete("Content-Type");
+
+    expect((await postReply(signedReply)).status).toBe(415);
+  });
+
+  it("acceptsAJsonContentTypeWithACharset", async () => {
+    const signedResult = signedRequest({ group: "workflow-builder-playground", result: "done" });
+
+    signedResult.headers.set("Content-Type", "application/json; charset=utf-8");
+
+    expect((await postResult(signedResult)).status).toBe(200);
+  });
+
+  it("rejectsAWorkflowActionThatIsNotJsonContent", async () => {
+    const response = await postWorkflowAction(
+      new Request("http://localhost:3000/api/workflow-builder-agent/workflows", {
+        body: JSON.stringify({ action: "run", workflowUuid: "wf-1" }),
+        headers: { "Content-Type": "text/plain" },
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({ error: "Content-Type must be application/json" });
+    expect(forwardMock).not.toHaveBeenCalled();
   });
 
   it("rejectsAResultWithABadSignature", async () => {
@@ -122,7 +199,17 @@ describe("workflow builder agent routes", () => {
     const body = forwardedToolBody(0);
 
     expect(body.name).toBe("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS");
-    expect(body.parameters).toMatchObject({ group: "workflow-builder-playground", scope: "GROUP" });
+    expect(body.parameters).toEqual({ group: "workflow-builder-playground", scope: "GROUP" });
+  });
+
+  it("sendsTheWorkflowTargetButNoScopeToAWorkflowAction", async () => {
+    await postWorkflowAction(workflowActionRequest({ action: "run", workflowUuid: "wf-1" }));
+
+    expect(forwardedToolBody(0).parameters).toEqual({
+      finalStepType: "sampleApp/v1/sendResult",
+      group: "workflow-builder-playground",
+      workflowUuid: "wf-1",
+    });
   });
 
   it("enablesWithTheConfirmationRoundTrip", async () => {
@@ -311,7 +398,11 @@ describe("workflow builder agent routes", () => {
 
   it("rejectsAWorkflowActionWhoseBodyIsNotJson", async () => {
     const response = await postWorkflowAction(
-      new Request("http://localhost:3000/api/workflow-builder-agent/workflows", { body: "{", method: "POST" })
+      new Request("http://localhost:3000/api/workflow-builder-agent/workflows", {
+        body: "{",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
     );
 
     expect(response.status).toBe(400);

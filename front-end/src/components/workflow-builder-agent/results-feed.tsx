@@ -53,7 +53,9 @@ export function ResultsFeed() {
       <CardHeader>
         <CardTitle>Results</CardTitle>
 
-        <CardDescription>What the built workflows sent back to /api/workflow-builder-agent/results, newest first.</CardDescription>
+        <CardDescription>
+          What the built workflows sent back to /api/workflow-builder-agent/results, newest first.
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">

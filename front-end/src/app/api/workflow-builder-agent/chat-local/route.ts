@@ -1,5 +1,5 @@
 import { frontendTools } from "@assistant-ui/react-ai-sdk";
-import { convertToModelMessages, stepCountIs, streamText, type JSONSchema7, type UIMessage } from "ai";
+import { convertToModelMessages, type JSONSchema7, stepCountIs, streamText, type UIMessage } from "ai";
 
 import { getChatModel } from "@/lib/chat-model";
 import { buildWorkflowTools } from "@/lib/workflow-builder-agent/build-workflow-tools";

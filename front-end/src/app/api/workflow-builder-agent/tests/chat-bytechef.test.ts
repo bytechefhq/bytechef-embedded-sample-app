@@ -69,9 +69,7 @@ describe("chat-bytechef route", () => {
   it("rejectsABodyThatIsNotJson", async () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
 
-    const response = await POST(
-      postRequest("{")
-    );
+    const response = await POST(postRequest("{"));
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "Body is not valid JSON" });

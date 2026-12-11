@@ -55,3 +55,47 @@ curl -X POST "$BYTECHEF_URL/api/platform/v1/custom-components/deploy" \
 ```
 
 A successful deploy answers `204 No Content`. To change the component, rebuild the jar and upload it again.
+
+## Create the connection and the agent reference
+
+Every call below acts as the demo user. Replace the hosts, the environment and the external user id with the values in
+`front-end/.env.local`; the defaults are shown.
+
+1. Get the demo user's token from the sample back-end (`POST /api/token`), then create the `sampleApp` connection
+   (`POST /api/embedded/v1/components/sampleApp/connections`). The answer holds the connection `id`. `baseUrl` is this
+   app as ByteChef reaches it, and `signingSecret` is the whole secret, `whsec_` prefix included; put the same value in
+   `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET`.
+
+   ```bash
+   TOKEN=$(curl -s -X POST http://localhost:3001/api/token \
+     -H 'Content-Type: application/json' \
+     -d '{"externalUserId":"1234567890","name":"John Doe"}' | jq -r .token)
+
+   curl -X POST http://localhost:8080/api/embedded/v1/components/sampleApp/connections \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'X-Environment: DEVELOPMENT' \
+     -d '{"name":"Sample app","connectionVersion":1,"authorizationType":"CUSTOM",
+       "parameters":{"baseUrl":"<this app, as ByteChef reaches it>","signingSecret":"whsec_<your secret>"}}'
+   ```
+
+2. Import the agent workflow (copy it from the **Agent in ByteChef** setup card) into an admin Embedded project, and note
+   its workflow UUID. Provision a reference to it for the demo user, through the sample app's proxy
+   (`POST /api/embedded/v1/automation/workflow-templates/{workflowUuid}/provision` in ByteChef). It answers `204`.
+
+   ```bash
+   curl -X POST http://localhost:3000/api/automation/<agent workflow uuid>/provision \
+     -H 'Content-Type: application/json' -d '{"connections":{"sampleApp":<connection id>}}'
+   ```
+
+3. List the demo user's workflows (`GET /api/embedded/v1/automation/workflows`). The entry whose `kind` is `REFERENCE`
+   and whose `automationUuid` is the imported workflow's UUID is the reference; its `workflowUuid` is the value for
+   `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID`.
+
+   ```bash
+   curl http://localhost:3000/api/automation/workflows
+   ```
+
+4. Enable the reference (`POST /api/embedded/v1/automation/workflows/{workflowUuid}/enable`).
+
+   ```bash
+   curl -X POST http://localhost:3000/api/automation/<reference workflowUuid>/enable
+   ```

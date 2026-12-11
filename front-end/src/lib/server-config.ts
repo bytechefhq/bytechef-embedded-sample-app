@@ -17,7 +17,7 @@ export function isPlatformApiKeyConfigured(): boolean {
 
 // UUID of the workflow that runs the Workflow Builder Agent inside ByteChef (mode 1).
 export function getWorkflowBuilderAgentWorkflowUuid(): string | undefined {
-  const workflowUuid = process.env.BYTECHEF_WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID?.trim();
+  const workflowUuid = process.env.WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID?.trim();
 
   return workflowUuid || undefined;
 }

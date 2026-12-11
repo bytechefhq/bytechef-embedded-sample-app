@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 
 export const SIGNATURE_TOLERANCE_MILLIS = 5 * 60 * 1000;
 
-export type SignatureCheckResultType = { valid: true } | { reason: string; valid: false };
+export type SignatureCheckResultType = { signature: string; timestamp: string; valid: true } | { reason: string; valid: false };
 
 export function verifyTriggerEventSignature(
   rawBody: string,
@@ -54,5 +54,5 @@ export function verifyTriggerEventSignature(
     return { reason: "Signature does not match", valid: false };
   }
 
-  return { valid: true };
+  return { signature, timestamp, valid: true };
 }

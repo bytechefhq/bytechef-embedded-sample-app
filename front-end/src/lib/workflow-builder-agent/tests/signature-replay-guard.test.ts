@@ -10,8 +10,8 @@ import {
 
 const SIGNED_AT_MILLIS = 1_000_000;
 
-function signatureHeader(signature: string, timestampMillis: number = SIGNED_AT_MILLIS): string {
-  return `t=${timestampMillis},v1=${signature}`;
+function remember(signature: string, nowMillis: number, timestampMillis: number = SIGNED_AT_MILLIS): boolean {
+  return rememberSignature(String(timestampMillis), signature, nowMillis);
 }
 
 describe("signature replay guard", () => {
@@ -20,39 +20,34 @@ describe("signature replay guard", () => {
   });
 
   it("acceptsASignatureOnceAndRejectsTheRepeat", () => {
-    expect(rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS)).toBe(true);
-    expect(rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS + 1000)).toBe(false);
-    expect(rememberSignature(signatureHeader("bbb"), SIGNED_AT_MILLIS + 1000)).toBe(true);
-  });
-
-  it("treatsTheSameSignatureWithOtherSpacingAsARepeat", () => {
-    expect(rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS)).toBe(true);
-    expect(rememberSignature(`t=${SIGNED_AT_MILLIS}, v1=aaa`, SIGNED_AT_MILLIS)).toBe(false);
+    expect(remember("aaa", SIGNED_AT_MILLIS)).toBe(true);
+    expect(remember("aaa", SIGNED_AT_MILLIS + 1000)).toBe(false);
+    expect(remember("bbb", SIGNED_AT_MILLIS + 1000)).toBe(true);
   });
 
   it("rejectsTheRepeatUntilTheToleranceWindowEnds", () => {
-    rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS);
+    remember("aaa", SIGNED_AT_MILLIS);
 
-    expect(rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS + SIGNATURE_TOLERANCE_MILLIS)).toBe(false);
+    expect(remember("aaa", SIGNED_AT_MILLIS + SIGNATURE_TOLERANCE_MILLIS)).toBe(false);
   });
 
   it("forgetsASignatureOnceItsTimestampIsOutsideTheToleranceWindow", () => {
-    rememberSignature(signatureHeader("aaa"), SIGNED_AT_MILLIS);
-    rememberSignature(signatureHeader("bbb", SIGNED_AT_MILLIS + 60_000), SIGNED_AT_MILLIS + 60_000);
+    remember("aaa", SIGNED_AT_MILLIS);
+    remember("bbb", SIGNED_AT_MILLIS + 60_000, SIGNED_AT_MILLIS + 60_000);
 
     const afterTheFirstWindowMillis = SIGNED_AT_MILLIS + SIGNATURE_TOLERANCE_MILLIS + 1;
 
-    rememberSignature(signatureHeader("ccc", SIGNED_AT_MILLIS + 61_000), afterTheFirstWindowMillis);
+    remember("ccc", afterTheFirstWindowMillis, SIGNED_AT_MILLIS + 61_000);
 
     expect(countRememberedSignaturesForTests()).toBe(2);
   });
 
   it("keepsAtMostTheBoundNumberOfSignatures", () => {
     for (let signatureIndex = 0; signatureIndex <= MAX_REMEMBERED_SIGNATURES; signatureIndex++) {
-      rememberSignature(signatureHeader(`signature-${signatureIndex}`), SIGNED_AT_MILLIS);
+      remember(`signature-${signatureIndex}`, SIGNED_AT_MILLIS);
     }
 
     expect(countRememberedSignaturesForTests()).toBe(MAX_REMEMBERED_SIGNATURES);
-    expect(rememberSignature(signatureHeader(`signature-${MAX_REMEMBERED_SIGNATURES}`), SIGNED_AT_MILLIS)).toBe(false);
+    expect(remember(`signature-${MAX_REMEMBERED_SIGNATURES}`, SIGNED_AT_MILLIS)).toBe(false);
   });
 });

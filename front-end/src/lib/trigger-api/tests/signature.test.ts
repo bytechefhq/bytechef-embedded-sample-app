@@ -15,7 +15,7 @@ function sign(body: string, secret: string, timestamp: number): string {
 
 describe("verifyTriggerEventSignature", () => {
   it("acceptsAValidSignature", () => {
-    expect(verifyTriggerEventSignature(BODY, sign(BODY, SECRET, NOW), SECRET, NOW)).toEqual({ valid: true });
+    expect(verifyTriggerEventSignature(BODY, sign(BODY, SECRET, NOW), SECRET, NOW)).toMatchObject({ valid: true });
   });
 
   it("rejectsATamperedBody", () => {
@@ -63,6 +63,6 @@ describe("verifyTriggerEventSignature", () => {
   });
 
   it("ignoresAHeaderPartWithoutEquals", () => {
-    expect(verifyTriggerEventSignature(BODY, `${sign(BODY, SECRET, NOW)},v1x`, SECRET, NOW)).toEqual({ valid: true });
+    expect(verifyTriggerEventSignature(BODY, `${sign(BODY, SECRET, NOW)},v1x`, SECRET, NOW)).toMatchObject({ valid: true });
   });
 });

@@ -41,6 +41,8 @@
             "type": "connectedUserWorkflow/v1/createWorkflow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "createWorkflow",
+              "toolDescription": "Build a new workflow from a plain-language description. It starts paused.",
               "finalStepType": "sampleApp/v1/sendResult",
               "prompt": "=fromAi('prompt', 'STRING', {'description': 'What the workflow should do and when it should run, in plain words.', 'required': true})"
             }
@@ -51,6 +53,8 @@
             "type": "connectedUserWorkflow/v1/updateWorkflow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "updateWorkflow",
+              "toolDescription": "Change an existing workflow from a plain-language description of the change.",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
               "change": "=fromAi('change', 'STRING', {'description': 'What to change in the workflow, in plain words.', 'required': true})"
@@ -62,6 +66,8 @@
             "type": "connectedUserWorkflow/v1/listWorkflows",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "listWorkflows",
+              "toolDescription": "List the workflows of this playground with their status and next run.",
               "scope": "=fromAi('scope', 'STRING', {'description': 'GROUP lists the workflows of this playground, ALL lists every workflow an agent built for the user.'})"
             }
           },
@@ -71,6 +77,8 @@
             "type": "connectedUserWorkflow/v1/enableWorkflow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "enableWorkflow",
+              "toolDescription": "Turn a workflow on. Needs the user's confirmation through a confirmation token.",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
               "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'Leave it empty to get a confirmation token. After the user has said yes, a token this tool returned for the same workflow.'})"
@@ -82,6 +90,8 @@
             "type": "connectedUserWorkflow/v1/disableWorkflow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "disableWorkflow",
+              "toolDescription": "Pause a workflow.",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})"
             }
@@ -92,6 +102,8 @@
             "type": "connectedUserWorkflow/v1/runWorkflowNow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "runWorkflowNow",
+              "toolDescription": "Run a workflow once, now.",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})"
             }
@@ -102,6 +114,8 @@
             "type": "connectedUserWorkflow/v1/deleteWorkflow",
             "parameters": {
               "group": "workflow-builder-playground",
+              "toolName": "deleteWorkflow",
+              "toolDescription": "Delete a workflow. Needs the user's confirmation through a confirmation token.",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
               "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'Leave it empty to get a confirmation token. After the user has said yes, a token this tool returned for the same workflow.'})"

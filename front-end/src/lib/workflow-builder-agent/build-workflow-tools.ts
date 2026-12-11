@@ -46,7 +46,9 @@ export async function buildWorkflowTools(
       signal: toolApiSignal(requestSignal),
     });
   } catch (error) {
-    console.error("Failed to fetch workflow tools:", error);
+    if (!requestSignal?.aborted) {
+      console.error("Failed to fetch workflow tools:", error);
+    }
 
     return {};
   }

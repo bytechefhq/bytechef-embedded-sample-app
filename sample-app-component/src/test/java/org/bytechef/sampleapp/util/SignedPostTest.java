@@ -27,4 +27,16 @@ class SignedPostTest {
     void testBodyEscapesQuotesAndNewlines() {
         assertEquals("{\"result\":\"a\\\"b\\nc\"}", SignedPost.body(Map.of("result", "a\"b\nc")));
     }
+
+    @Test
+    void testBodyEscapesBackslashAndWhitespaceControls() {
+        assertEquals(
+            "{\"result\":\"a\\\\b\\r\\t\"}", SignedPost.body(Map.of("result", "a\\b\r\t")));
+    }
+
+    @Test
+    void testBodyEscapesControlCharactersAndKeepsNonAscii() {
+        assertEquals(
+            "{\"result\":\"\\u0001\u010d\"}", SignedPost.body(Map.of("result", "\u0001\u010d")));
+    }
 }

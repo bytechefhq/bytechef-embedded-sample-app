@@ -52,8 +52,9 @@ public final class SignedPost {
 
             byte[] digest = mac.doFinal((timestampMillis + "." + body).getBytes(StandardCharsets.UTF_8));
 
-            return "t=" + timestampMillis + ",v1=" + HexFormat.of()
-                .formatHex(digest);
+            HexFormat hexFormat = HexFormat.of();
+
+            return "t=" + timestampMillis + ",v1=" + hexFormat.formatHex(digest);
         } catch (NoSuchAlgorithmException | InvalidKeyException exception) {
             throw new IllegalStateException("Could not sign the request", exception);
         }

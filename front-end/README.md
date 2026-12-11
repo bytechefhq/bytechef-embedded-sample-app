@@ -42,7 +42,7 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Automation Code Playground** and **Integration Code Playground** pages to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
 | `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Triggers** tab of the **ComponentKit Playground** to verify trigger events. See [ComponentKit Playground: Triggers](#componentkit-playground-triggers). Never prefix it with `NEXT_PUBLIC_`. |
 | `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET` | *(none)* | The signing secret of the demo user's `sampleApp` connection, used server-side only by the **Workflow Builder Agent** page to verify the results and agent replies ByteChef posts back. Set the same value on the connection. Never prefix it with `NEXT_PUBLIC_`. |
-| `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | Workflow UUID of the demo user's provisioned reference to the agent workflow, used server-side only by the **Agent in ByteChef** mode of the **Workflow Builder Agent** page to start the agent. The page's setup card lists the steps. |
+| `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | UUID of the agent workflow imported into ByteChef, which also names the demo user's provisioned reference to it, used server-side only by the **Agent in ByteChef** mode of the **Workflow Builder Agent** page to start the agent. See [Workflow Builder Agent](#workflow-builder-agent). |
 
 Example for ByteChef Cloud:
 
@@ -74,7 +74,8 @@ over the raw body, a 5 minute timestamp tolerance, and deduplication by `X-ByteC
      and allow-list `host.docker.internal`.
    A tunnel publishes the app on the internet. `src/proxy.ts` therefore answers `404` to every request that does not
    come from this machine (`localhost`, `127.0.0.1` or `::1`, with no `X-Forwarded-Host` pointing elsewhere), except
-   `POST /api/trigger-events`. The pages, the live event stream and the routes that act as the demo user or with
+   `POST /api/trigger-events` and the two signed receivers of the [Workflow Builder Agent](#workflow-builder-agent).
+   The pages, the live event stream and the routes that act as the demo user or with
    `BYTECHEF_PLATFORM_API_KEY` stay reachable only locally. Still stop the tunnel when the demo is over.
 3. In ByteChef, open **Settings > Trigger Events** for the environment in `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`, save the
    receiver URL as the webhook URL, and copy the signing secret into `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` in
@@ -184,6 +185,25 @@ ByteChef sends a field mapping input's type as `FIELD_MAPPING`, and `@bytechef/e
 the mapping for `field_mapping`. With those versions the dialog shows the workflow without its mapping section. Link an
 SDK build with the fix (see [Developing with the Embedded React SDK](#developing-with-the-embedded-react-sdk)) to see the
 mapping UI; the page lists what to check.
+
+### Workflow Builder Agent
+
+The **Workflow Builder Agent** page (`/workflow-builder-agent`) lets an agent build and manage the demo user's
+workflows, either as a workflow in ByteChef (**Agent in ByteChef**) or in this app's server (**Agent in this app**). The
+page's setup cards and `sample-app-component/README.md` list the steps; the agent workflow must be released to the
+environment as described under **Release templates to the environment** in [Code playgrounds](#code-playgrounds).
+
+- **Reaching the app.** Every workflow the agent builds ends with the `sampleApp` component, which posts its result to
+  `/api/workflow-builder-agent/results`, and the in-ByteChef agent posts its reply to
+  `/api/workflow-builder-agent/replies`. Set the connection's `baseUrl` to this app as ByteChef reaches it:
+  `http://host.docker.internal:3000` when ByteChef runs in Docker, or a tunnel URL for ByteChef Cloud. `src/proxy.ts`
+  lets these two signed `POST`s through from any host, like `POST /api/trigger-events`, and still answers `404` to every
+  other remote request. Both receivers check the signature, the 5 minute tolerance and that the same signature has not
+  been received before.
+- **Confirmation.** Turning a workflow on and deleting it need the user's confirmation through a confirmation token. In
+  **Agent in this app** mode the app enforces it: the agent may pass a token only if a tool returned it before the
+  user's latest message. In **Agent in ByteChef** mode each message starts a new, stateless run, so the app cannot
+  check it, and the rule is in the agent's prompt only.
 
 ## Running the Frontend
 

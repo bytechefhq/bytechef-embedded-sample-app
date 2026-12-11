@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_RESULTS } from "@/lib/workflow-builder-agent/constants";
+import { MAX_RESULT_GROUPS, MAX_RESULTS } from "@/lib/workflow-builder-agent/constants";
 import { listResults, recordResult, resetResultStoreForTests } from "@/lib/workflow-builder-agent/result-store";
 
 describe("result store", () => {
@@ -24,6 +24,28 @@ describe("result store", () => {
     expect(listResults("builderGroup")).toHaveLength(MAX_RESULTS);
     expect(listResults("builderGroup")[0].result).toBe("54");
     expect(listResults("other")).toEqual([]);
+  });
+
+  it("keepsOnlyTheMostRecentlyUsedGroups", () => {
+    for (let index = 0; index <= MAX_RESULT_GROUPS; index++) {
+      recordResult({ group: `group-${index}`, result: "done" });
+    }
+
+    expect(listResults("group-0")).toEqual([]);
+    expect(listResults("group-1")).toHaveLength(1);
+    expect(listResults(`group-${MAX_RESULT_GROUPS}`)).toHaveLength(1);
+  });
+
+  it("treatsANewResultAsUseOfItsGroup", () => {
+    for (let index = 0; index < MAX_RESULT_GROUPS; index++) {
+      recordResult({ group: `group-${index}`, result: "done" });
+    }
+
+    recordResult({ group: "group-0", result: "again" });
+    recordResult({ group: "group-new", result: "done" });
+
+    expect(listResults("group-0")).toHaveLength(2);
+    expect(listResults("group-1")).toEqual([]);
   });
 
   it("survivesAFreshModuleInstance", async () => {

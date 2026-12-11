@@ -81,8 +81,11 @@ describe("buildWorkflowTools", () => {
 
     await executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { group: "x", prompt: "p" });
 
-    const postCall = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    const postBody = JSON.parse(postCall![1].body as string);
+    const postInit: RequestInit | undefined = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1];
+
+    expect(postInit).toBeDefined();
+
+    const postBody = JSON.parse(String(postInit?.body));
 
     expect(postBody.name).toBe("CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW");
     expect(postBody.parameters).toEqual({
@@ -90,7 +93,7 @@ describe("buildWorkflowTools", () => {
       group: WORKFLOW_BUILDER_GROUP,
       prompt: "p",
     });
-    expect(postCall![1].signal).toBeInstanceOf(AbortSignal);
+    expect(postInit?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("executeTurnsATimeoutIntoAToolError", async () => {
@@ -151,6 +154,50 @@ describe("buildWorkflowTools", () => {
     });
 
     await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { prompt: "p" })).rejects.toThrow("fetch failed");
+  });
+
+  it("abortsAToolCallWhenTheRequestIsAborted", async () => {
+    const requestAbortController = new AbortController();
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, requestAbortController.signal);
+    let postSignal: AbortSignal | null | undefined;
+
+    fetchMock.mockImplementation(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          postSignal = init?.signal;
+
+          postSignal?.addEventListener("abort", () => reject(postSignal?.reason));
+        })
+    );
+
+    const execution = executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { prompt: "p" });
+
+    await vi.waitFor(() => {
+      expect(postSignal).toBeInstanceOf(AbortSignal);
+    });
+
+    expect(postSignal?.aborted).toBe(false);
+
+    requestAbortController.abort();
+
+    await expect(execution).rejects.toMatchObject({ name: "AbortError" });
+    expect(postSignal?.aborted).toBe(true);
+  });
+
+  it("passesTheRequestSignalToTheListing", async () => {
+    const requestAbortController = new AbortController();
+
+    requestAbortController.abort();
+
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+
+      return listingResponse();
+    });
+
+    await expect(
+      buildWorkflowTools(fetchMock as unknown as typeof fetch, requestAbortController.signal)
+    ).resolves.toEqual({});
   });
 
   it("returnsNoToolsWhenTheListingFails", async () => {

@@ -61,6 +61,57 @@ describe("chat-bytechef route", () => {
     expect(forwardMock).not.toHaveBeenCalled();
   });
 
+  it("rejectsABodyThatIsNotJson", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+
+    const response = await POST(
+      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", { body: "{", method: "POST" })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Body is not valid JSON" });
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
+  it("rejectsABodyWithoutAMessage", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+
+    const response = await POST(
+      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", {
+        body: JSON.stringify({ recentMessages: [] }),
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
+  it("rejectsMalformedRecentMessages", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+
+    const response = await POST(
+      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", {
+        body: JSON.stringify({ message: "Hi", recentMessages: [{ role: "user" }] }),
+        method: "POST",
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
+  it("rejectsANullBody", async () => {
+    vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
+
+    const response = await POST(
+      new Request("http://localhost/api/workflow-builder-agent/chat-bytechef", { body: "null", method: "POST" })
+    );
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
   it("passesThroughAFailedStart", async () => {
     vi.stubEnv("WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID", "agent-uuid");
     forwardMock.mockResolvedValue(NextResponse.json({ error: "down" }, { status: 502 }));

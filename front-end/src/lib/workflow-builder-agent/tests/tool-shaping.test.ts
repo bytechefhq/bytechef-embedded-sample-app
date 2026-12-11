@@ -26,6 +26,17 @@ describe("tool shaping", () => {
     expect(Object.keys(input.properties)).toEqual(["group", "prompt"]);
   });
 
+  it("dropsRequiredWhenEveryRequiredPropertyIsFixed", () => {
+    const schema = stripFixedParameters({
+      properties: { finalStepType: { type: "string" }, group: { type: "string" }, scope: { type: "string" } },
+      required: ["group", "finalStepType"],
+      type: "object",
+    });
+
+    expect(schema).toEqual({ properties: { scope: { type: "string" } }, type: "object" });
+    expect("required" in schema).toBe(false);
+  });
+
   it("handlesASchemaWithoutPropertiesOrRequired", () => {
     expect(stripFixedParameters({ type: "object" })).toEqual({ type: "object" });
   });

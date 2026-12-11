@@ -1,4 +1,4 @@
-import { callWorkflowTool } from "@/app/api/workflow-builder-agent/tool";
+import { callWorkflowTool, listGroupWorkflows } from "@/app/api/workflow-builder-agent/tool";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +42,13 @@ async function callWithConfirmationRoundTrip(
 }
 
 export async function GET(): Promise<NextResponse> {
-  const answer = await callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
+  const answer = await listGroupWorkflows();
 
   return NextResponse.json(answer.body, { status: answer.status });
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  let payload: { action?: unknown; workflowUuid?: unknown };
+  let payload: { action?: unknown; workflowUuid?: unknown } | null;
 
   try {
     payload = await request.json();
@@ -57,11 +57,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const toolName =
-    typeof payload.action === "string" && Object.hasOwn(ACTION_TOOL_NAMES, payload.action)
+    typeof payload?.action === "string" && Object.hasOwn(ACTION_TOOL_NAMES, payload.action)
       ? ACTION_TOOL_NAMES[payload.action]
       : undefined;
 
-  if (!toolName || typeof payload.workflowUuid !== "string" || !payload.workflowUuid) {
+  if (!toolName || typeof payload?.workflowUuid !== "string" || !payload.workflowUuid) {
     return NextResponse.json(
       { error: "action (enable, disable, delete, run) and workflowUuid are required" },
       { status: 400 }

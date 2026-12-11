@@ -26,3 +26,7 @@ export async function callWorkflowTool(
 
   return { body, status: response.status };
 }
+
+export function listGroupWorkflows(): Promise<{ body: unknown; status: number }> {
+  return callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
+}

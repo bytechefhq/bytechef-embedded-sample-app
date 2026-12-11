@@ -1,4 +1,4 @@
-import { MAX_RESULTS } from "@/lib/workflow-builder-agent/constants";
+import { MAX_RESULT_GROUPS, MAX_RESULTS } from "@/lib/workflow-builder-agent/constants";
 
 export interface WorkflowResultI {
   group: string;
@@ -18,14 +18,25 @@ function getResults(): Map<string, WorkflowResultI[]> {
   return globalStore.__workflowBuilderAgentResults;
 }
 
+function dropLeastRecentGroups(results: Map<string, WorkflowResultI[]>): void {
+  for (const group of results.keys()) {
+    if (results.size <= MAX_RESULT_GROUPS) {
+      return;
+    }
+
+    results.delete(group);
+  }
+}
+
 export function recordResult(resultWithoutTimestamp: { group: string; result: string }): WorkflowResultI {
   const workflowResult: WorkflowResultI = { ...resultWithoutTimestamp, receivedAt: new Date().toISOString() };
   const results = getResults();
+  const groupResults = results.get(workflowResult.group) ?? [];
 
-  results.set(
-    workflowResult.group,
-    [workflowResult, ...(results.get(workflowResult.group) ?? [])].slice(0, MAX_RESULTS),
-  );
+  results.delete(workflowResult.group);
+  results.set(workflowResult.group, [workflowResult, ...groupResults].slice(0, MAX_RESULTS));
+
+  dropLeastRecentGroups(results);
 
   return workflowResult;
 }

@@ -35,10 +35,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Body is not valid JSON" }, { status: 400 });
   }
 
-  const toolName = typeof payload.action === "string" ? ACTION_TOOL_NAMES[payload.action] : undefined;
+  const toolName =
+    typeof payload.action === "string" && Object.hasOwn(ACTION_TOOL_NAMES, payload.action)
+      ? ACTION_TOOL_NAMES[payload.action]
+      : undefined;
 
   if (!toolName || typeof payload.workflowUuid !== "string" || !payload.workflowUuid) {
-    return NextResponse.json({ error: "action (enable, disable, delete, run) and workflowUuid are required" }, { status: 400 });
+    return NextResponse.json(
+      { error: "action (enable, disable, delete, run) and workflowUuid are required" },
+      { status: 400 }
+    );
   }
 
   let answer = await callWorkflowTool(toolName, { workflowUuid: payload.workflowUuid });

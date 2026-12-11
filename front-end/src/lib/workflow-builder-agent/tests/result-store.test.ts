@@ -9,30 +9,30 @@ describe("result store", () => {
   });
 
   it("addsReceivedAtToARecordedResult", () => {
-    const result = recordResult({ group: "g", result: "done" });
+    const result = recordResult({ group: "builderGroup", result: "done" });
 
-    expect(result.group).toBe("g");
+    expect(result.group).toBe("builderGroup");
     expect(result.result).toBe("done");
     expect(Number.isNaN(Date.parse(result.receivedAt))).toBe(false);
   });
 
   it("keepsOnlyTheNewestResultsPerGroup", () => {
     for (let index = 0; index < 55; index++) {
-      recordResult({ group: "g", result: String(index) });
+      recordResult({ group: "builderGroup", result: String(index) });
     }
 
-    expect(listResults("g")).toHaveLength(MAX_RESULTS);
-    expect(listResults("g")[0].result).toBe("54");
+    expect(listResults("builderGroup")).toHaveLength(MAX_RESULTS);
+    expect(listResults("builderGroup")[0].result).toBe("54");
     expect(listResults("other")).toEqual([]);
   });
 
   it("survivesAFreshModuleInstance", async () => {
-    recordResult({ group: "g", result: "kept" });
+    recordResult({ group: "builderGroup", result: "kept" });
 
     vi.resetModules();
 
     const freshModule = await import("@/lib/workflow-builder-agent/result-store");
 
-    expect(freshModule.listResults("g")[0].result).toBe("kept");
+    expect(freshModule.listResults("builderGroup")[0].result).toBe("kept");
   });
 });

@@ -152,6 +152,13 @@ describe("workflow builder agent routes", () => {
     expect(forwardMock).not.toHaveBeenCalled();
   });
 
+  it("rejectsAnActionThatIsAnInheritedObjectProperty", async () => {
+    const response = await postWorkflowAction(workflowActionRequest({ action: "toString", workflowUuid: "wf-1" }));
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
   it("forwardsTheExecutionsPath", async () => {
     await listExecutions(new Request("http://localhost:3000"), { params: Promise.resolve({ workflowUuid: "wf-1" }) });
 

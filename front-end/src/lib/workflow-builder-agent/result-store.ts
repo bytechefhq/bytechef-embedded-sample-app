@@ -1,0 +1,39 @@
+import { MAX_RESULTS } from "@/lib/workflow-builder-agent/constants";
+
+export interface WorkflowResultI {
+  group: string;
+  receivedAt: string;
+  result: string;
+}
+
+const globalStore = globalThis as typeof globalThis & {
+  __workflowBuilderAgentResults?: Map<string, WorkflowResultI[]>;
+};
+
+function getResults(): Map<string, WorkflowResultI[]> {
+  if (!globalStore.__workflowBuilderAgentResults) {
+    globalStore.__workflowBuilderAgentResults = new Map();
+  }
+
+  return globalStore.__workflowBuilderAgentResults;
+}
+
+export function recordResult(resultWithoutTimestamp: { group: string; result: string }): WorkflowResultI {
+  const workflowResult: WorkflowResultI = { ...resultWithoutTimestamp, receivedAt: new Date().toISOString() };
+  const results = getResults();
+
+  results.set(
+    workflowResult.group,
+    [workflowResult, ...(results.get(workflowResult.group) ?? [])].slice(0, MAX_RESULTS),
+  );
+
+  return workflowResult;
+}
+
+export function listResults(group: string): WorkflowResultI[] {
+  return [...(getResults().get(group) ?? [])];
+}
+
+export function resetResultStoreForTests(): void {
+  globalStore.__workflowBuilderAgentResults = undefined;
+}

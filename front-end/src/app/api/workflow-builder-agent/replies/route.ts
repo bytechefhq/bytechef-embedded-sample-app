@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: signatureCheck.reason }, { status: 401 });
   }
 
-  if (!signatureHeader || !rememberSignature(signatureHeader, nowMillis)) {
+  if (!rememberSignature(signatureCheck.timestamp, signatureCheck.signature, nowMillis)) {
     return NextResponse.json({ error: "This request was already received" }, { status: 409 });
   }
 

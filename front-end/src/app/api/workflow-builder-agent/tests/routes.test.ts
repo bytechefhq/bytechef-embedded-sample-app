@@ -66,6 +66,31 @@ describe("workflow builder agent routes", () => {
     expect(listed[0].result).toBe("done");
   });
 
+  it("rejectsAReplayedResultWithAJunkSignaturePartInFront", async () => {
+    const signedResult = signedRequest({ group: "workflow-builder-playground", result: "done" });
+    const replayedResult = signedResult.clone();
+
+    expect((await postResult(signedResult)).status).toBe(200);
+
+    replayedResult.headers.set(
+      "X-ByteChef-Signature",
+      `v1=junk,${signedResult.headers.get("X-ByteChef-Signature")}`
+    );
+
+    expect((await postResult(replayedResult)).status).toBe(409);
+  });
+
+  it("rejectsAReplayedReplyWithADuplicatedTimestampPart", async () => {
+    const signedReply = signedRequest({ reply: "Built it.", requestId: "r1" });
+    const replayedReply = signedReply.clone();
+
+    expect((await postReply(signedReply)).status).toBe(200);
+
+    replayedReply.headers.set("X-ByteChef-Signature", `t=1,${signedReply.headers.get("X-ByteChef-Signature")}`);
+
+    expect((await postReply(replayedReply)).status).toBe(409);
+  });
+
   it("rejectsAReplayedResult", async () => {
     const signedResult = signedRequest({ group: "workflow-builder-playground", result: "done" });
     const replayedResult = signedResult.clone();

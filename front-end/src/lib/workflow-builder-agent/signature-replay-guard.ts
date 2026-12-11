@@ -14,18 +14,6 @@ function getSeenSignatures(): Map<string, number> {
   return globalStore.__workflowBuilderAgentSeenSignatures;
 }
 
-function readHeaderPart(signatureHeader: string, partName: string): string {
-  for (const part of signatureHeader.split(",")) {
-    const separatorIndex = part.indexOf("=");
-
-    if (separatorIndex > 0 && part.slice(0, separatorIndex).trim() === partName) {
-      return part.slice(separatorIndex + 1).trim();
-    }
-  }
-
-  return "";
-}
-
 function dropExpiredSignatures(seenSignatures: Map<string, number>, nowMillis: number): void {
   for (const [signatureKey, expiresAtMillis] of seenSignatures) {
     if (expiresAtMillis < nowMillis) {
@@ -44,9 +32,8 @@ function dropOldestSignatures(seenSignatures: Map<string, number>): void {
   }
 }
 
-export function rememberSignature(signatureHeader: string, nowMillis: number = Date.now()): boolean {
-  const timestamp = readHeaderPart(signatureHeader, "t");
-  const signatureKey = `${timestamp}.${readHeaderPart(signatureHeader, "v1")}`;
+export function rememberSignature(timestamp: string, signature: string, nowMillis: number = Date.now()): boolean {
+  const signatureKey = `${timestamp}.${signature}`;
   const seenSignatures = getSeenSignatures();
 
   dropExpiredSignatures(seenSignatures, nowMillis);

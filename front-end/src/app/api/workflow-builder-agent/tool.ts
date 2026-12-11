@@ -3,6 +3,16 @@ import { BYTECHEF_EXTERNAL_USER_ID } from "@/lib/config";
 import { GROUP_WORKFLOWS_CACHE_MILLIS } from "@/lib/workflow-builder-agent/constants";
 import { withFixedParameters } from "@/lib/workflow-builder-agent/tool-shaping";
 
+const LIST_WORKFLOWS_TOOL_NAME = "CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS";
+
+const LIST_WORKFLOWS_PROPERTY_NAMES = ["group", "scope"];
+
+const WORKFLOW_TARGET_PROPERTY_NAMES = ["finalStepType", "group"];
+
+function toolPropertyNames(toolName: string): string[] {
+  return toolName === LIST_WORKFLOWS_TOOL_NAME ? LIST_WORKFLOWS_PROPERTY_NAMES : WORKFLOW_TARGET_PROPERTY_NAMES;
+}
+
 export async function callWorkflowTool(
   toolName: string,
   parameters: Record<string, unknown>
@@ -10,7 +20,7 @@ export async function callWorkflowTool(
   const response = await forwardToByteChef(
     "POST",
     `/${encodeURIComponent(BYTECHEF_EXTERNAL_USER_ID)}/tools`,
-    JSON.stringify({ name: toolName, parameters: withFixedParameters(parameters) })
+    JSON.stringify({ name: toolName, parameters: withFixedParameters(parameters, toolPropertyNames(toolName)) })
   );
 
   const responseText = await response.text();
@@ -38,7 +48,7 @@ function isSuccess(answer: ToolAnswerType): boolean {
 }
 
 export function listGroupWorkflows(): Promise<ToolAnswerType> {
-  return callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
+  return callWorkflowTool(LIST_WORKFLOWS_TOOL_NAME, {});
 }
 
 function fetchAndMemoise(nowMillis: () => number): Promise<ToolAnswerType> {

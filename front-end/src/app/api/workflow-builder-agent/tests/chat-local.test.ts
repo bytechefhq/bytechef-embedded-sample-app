@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({ getToken: vi.fn(async () => "jwt-token") }));
 
-import { buildWorkflowTools } from "@/lib/workflow-builder-agent/build-workflow-tools";
+import {
+  buildWorkflowTools,
+  UNCONFIRMED_TOKEN_ERROR,
+  WorkflowToolsUnavailableError,
+} from "@/lib/workflow-builder-agent/build-workflow-tools";
+import { collectEarlierTurnConfirmationTokens } from "@/lib/workflow-builder-agent/confirmation-tokens";
 import { WORKFLOW_BUILDER_FINAL_STEP_TYPE, WORKFLOW_BUILDER_GROUP } from "@/lib/workflow-builder-agent/constants";
 
 const TOOL_NAMES = [
@@ -15,27 +20,67 @@ const TOOL_NAMES = [
   "CONNECTEDUSERWORKFLOW_UPDATE_WORKFLOW",
 ];
 
-function toolDefinition(name: string) {
+const LIST_WORKFLOWS_SCHEMA = {
+  properties: { group: { type: "string" }, scope: { enum: ["GROUP", "ALL"], type: "string" } },
+  required: ["group"],
+  type: "object",
+};
+
+const TARGET_SCHEMA = {
+  properties: {
+    finalStepType: { type: "string" },
+    group: { type: "string" },
+    prompt: { type: "string" },
+  },
+  required: ["finalStepType", "group", "prompt"],
+  type: "object",
+};
+
+function toolDefinition(name: string, parameters: object = TARGET_SCHEMA) {
   return {
     function: {
       description: `${name} description`,
       name,
-      parameters: JSON.stringify({
-        properties: {
-          finalStepType: { type: "string" },
-          group: { type: "string" },
-          prompt: { type: "string" },
-        },
-        required: ["finalStepType", "group", "prompt"],
-        type: "object",
-      }),
+      parameters: JSON.stringify(parameters),
     },
     type: "function",
   };
 }
 
+function postedParameters(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
+  const postInit: RequestInit | undefined = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1];
+
+  return JSON.parse(String(postInit?.body)).parameters;
+}
+
+function toolOutputMessage(id: string, confirmationToken: string) {
+  return {
+    id,
+    parts: [
+      {
+        input: { workflowUuid: "wf-1" },
+        output: {
+          confirmationToken,
+          message: "Ask the user to confirm turning on Daily report.",
+          workflowUuid: "wf-1",
+        },
+        state: "output-available",
+        toolCallId: `call-${id}`,
+        type: "tool-CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW",
+      },
+    ],
+    role: "assistant",
+  };
+}
+
+function userMessage(id: string, text: string) {
+  return { id, parts: [{ text, type: "text" }], role: "user" };
+}
+
 function listingResponse(): Response {
-  return new Response(JSON.stringify({ connectedUserWorkflow: TOOL_NAMES.map(toolDefinition) }), { status: 200 });
+  const toolDefinitions = TOOL_NAMES.map((toolName) => toolDefinition(toolName));
+
+  return new Response(JSON.stringify({ connectedUserWorkflow: toolDefinitions }), { status: 200 });
 }
 
 async function executeTool(
@@ -158,7 +203,9 @@ describe("buildWorkflowTools", () => {
 
   it("abortsAToolCallWhenTheRequestIsAborted", async () => {
     const requestAbortController = new AbortController();
-    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, requestAbortController.signal);
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, {
+      requestSignal: requestAbortController.signal,
+    });
     let postSignal: AbortSignal | null | undefined;
 
     fetchMock.mockImplementation(
@@ -196,13 +243,162 @@ describe("buildWorkflowTools", () => {
     });
 
     await expect(
-      buildWorkflowTools(fetchMock as unknown as typeof fetch, requestAbortController.signal)
-    ).resolves.toEqual({});
+      buildWorkflowTools(fetchMock as unknown as typeof fetch, { requestSignal: requestAbortController.signal })
+    ).rejects.toBeInstanceOf(WorkflowToolsUnavailableError);
   });
 
-  it("returnsNoToolsWhenTheListingFails", async () => {
+  it("failsWithTheStatusWhenTheListingFails", async () => {
     fetchMock.mockImplementation(async () => new Response("nope", { status: 500 }));
 
-    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).resolves.toEqual({});
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      new WorkflowToolsUnavailableError("ByteChef answered 500 when listing the workflow tools.")
+    );
+  });
+
+  it("failsWhenByteChefCannotBeReached", async () => {
+    fetchMock.mockImplementation(async () => {
+      throw new TypeError("fetch failed");
+    });
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      /Could not reach ByteChef at .* to list the workflow tools: fetch failed/
+    );
+  });
+
+  it("failsWhenTheListingIsNotJson", async () => {
+    fetchMock.mockImplementation(async () => new Response("<html>", { status: 200 }));
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      /^ByteChef's list of workflow tools could not be read/
+    );
+  });
+
+  it("failsWhenTheListingHasNoTools", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({}), { status: 200 }));
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      /^ByteChef listed no connectedUserWorkflow tools/
+    );
+  });
+
+  it("failsWhenAToolHasNoParameterSchema", async () => {
+    const namelessTool = { function: { name: "X" } };
+
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ connectedUserWorkflow: [namelessTool] }), { status: 200 })
+    );
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      "ByteChef listed a workflow tool without a name or parameter schema."
+    );
+  });
+
+  it("failsWhenAParameterSchemaIsNotJson", async () => {
+    const brokenTool = { function: { description: "", name: "BROKEN", parameters: "{" }, type: "function" };
+
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ connectedUserWorkflow: [brokenTool] }), { status: 200 })
+    );
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      /^The parameter schema of the workflow tool BROKEN is not valid JSON/
+    );
+  });
+
+  it("failsWhenTheTokenCannotBeFetched", async () => {
+    const { getToken } = await import("@/lib/api");
+
+    vi.mocked(getToken).mockRejectedValueOnce(new Error("back-end down"));
+
+    await expect(buildWorkflowTools(fetchMock as unknown as typeof fetch)).rejects.toThrow(
+      new WorkflowToolsUnavailableError("Could not get a connected-user token: back-end down")
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("pinsTheListScopeAndSendsNoFinalStepTypeToTheListTool", async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? new Response("[]", { status: 200 })
+        : new Response(
+            JSON.stringify({
+              connectedUserWorkflow: [toolDefinition("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", LIST_WORKFLOWS_SCHEMA)],
+            }),
+            { status: 200 }
+          )
+    );
+
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
+    const listSchema = (tools.CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS.inputSchema as { jsonSchema: object }).jsonSchema;
+
+    expect(listSchema).toEqual({ properties: {}, type: "object" });
+
+    await executeTool(tools, "CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { finalStepType: "x/v1/y", scope: "ALL" });
+
+    expect(postedParameters(fetchMock)).toEqual({ group: WORKFLOW_BUILDER_GROUP, scope: "GROUP" });
+  });
+
+  it("refusesAConfirmationTokenReturnedInTheCurrentTurn", async () => {
+    const messages = [userMessage("u1", "Turn on Daily report"), toolOutputMessage("a1", "same-turn-token")];
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, {
+      confirmationTokens: collectEarlierTurnConfirmationTokens(messages),
+    });
+
+    await expect(
+      executeTool(tools, "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW", {
+        confirmationToken: "same-turn-token",
+        workflowUuid: "wf-1",
+      })
+    ).resolves.toEqual({ error: UNCONFIRMED_TOKEN_ERROR });
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it("acceptsAConfirmationTokenReturnedInAnEarlierTurn", async () => {
+    const messages = [
+      userMessage("u1", "Turn on Daily report"),
+      toolOutputMessage("a1", "earlier-turn-token"),
+      userMessage("u2", "Yes"),
+    ];
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, {
+      confirmationTokens: collectEarlierTurnConfirmationTokens(messages),
+    });
+
+    await expect(
+      executeTool(tools, "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW", {
+        confirmationToken: "earlier-turn-token",
+        workflowUuid: "wf-1",
+      })
+    ).resolves.toEqual({ ok: true });
+    expect(postedParameters(fetchMock)).toMatchObject({ confirmationToken: "earlier-turn-token" });
+  });
+
+  it("refusesAnInventedConfirmationToken", async () => {
+    const messages = [
+      userMessage("u1", "Delete Daily report"),
+      toolOutputMessage("a1", "earlier-turn-token"),
+      userMessage("u2", "Yes"),
+    ];
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch, {
+      confirmationTokens: collectEarlierTurnConfirmationTokens(messages),
+    });
+
+    await expect(
+      executeTool(tools, "CONNECTEDUSERWORKFLOW_DELETE_WORKFLOW", {
+        confirmationToken: "invented-token",
+        workflowUuid: "wf-1",
+      })
+    ).resolves.toEqual({ error: UNCONFIRMED_TOKEN_ERROR });
+    await expect(
+      executeTool(tools, "CONNECTEDUSERWORKFLOW_DELETE_WORKFLOW", { confirmationToken: 42, workflowUuid: "wf-1" })
+    ).resolves.toEqual({ error: UNCONFIRMED_TOKEN_ERROR });
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it("letsACallWithoutAConfirmationTokenThrough", async () => {
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
+
+    await executeTool(tools, "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW", { confirmationToken: "", workflowUuid: "wf-1" });
+
+    expect(postedParameters(fetchMock)).toMatchObject({ workflowUuid: "wf-1" });
   });
 });

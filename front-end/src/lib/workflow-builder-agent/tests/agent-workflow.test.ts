@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import agentWorkflow from "@/lib/workflow-builder-agent/agent-workflow.json";
-import { WORKFLOW_BUILDER_FINAL_STEP_TYPE, WORKFLOW_BUILDER_GROUP } from "@/lib/workflow-builder-agent/constants";
+import {
+  WORKFLOW_BUILDER_FINAL_STEP_TYPE,
+  WORKFLOW_BUILDER_GROUP,
+  WORKFLOW_BUILDER_SCOPE,
+} from "@/lib/workflow-builder-agent/constants";
 import { WORKFLOW_BUILDER_SYSTEM_PROMPT } from "@/lib/workflow-builder-agent/system-prompt";
 
 interface WorkflowTaskI {
@@ -36,6 +40,13 @@ describe("agent workflow", () => {
         expect(tool.parameters.finalStepType).toBe(WORKFLOW_BUILDER_FINAL_STEP_TYPE);
       }
     }
+  });
+
+  it("agentWorkflowPinsTheListScopeToGroup", () => {
+    const listTool = workflowTools.find((tool) => tool.type === "connectedUserWorkflow/v1/listWorkflows");
+
+    expect(listTool?.parameters.scope).toBe(WORKFLOW_BUILDER_SCOPE);
+    expect(WORKFLOW_BUILDER_SCOPE).toBe("GROUP");
   });
 
   it("agentWorkflowRepliesThroughSendReply", () => {

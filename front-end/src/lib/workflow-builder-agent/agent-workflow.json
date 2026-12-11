@@ -68,7 +68,7 @@
               "group": "workflow-builder-playground",
               "toolName": "listWorkflows",
               "toolDescription": "List the workflows of this playground with their status and next run.",
-              "scope": "=fromAi('scope', 'STRING', {'description': 'GROUP lists the workflows of this playground, ALL lists every workflow an agent built for the user.'})"
+              "scope": "GROUP"
             }
           },
           {

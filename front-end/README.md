@@ -37,10 +37,12 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT` | `DEVELOPMENT` | ByteChef environment every call targets: `DEVELOPMENT`, `STAGING` or `PRODUCTION`. Sent as the `X-ENVIRONMENT` header; integrations, connections and workflows are separate per environment. |
 | `NEXT_PUBLIC_BYTECHEF_EXTERNAL_USER_ID` | `1234567890` | Your app's id for the demo user. It becomes the JWT `sub` claim, so ByteChef scopes this user's connections and workflows to it. Change it to simulate a different end user. |
 | `NEXT_PUBLIC_BYTECHEF_MCP_SERVER_URL` | *(empty)* | URL of a ByteChef MCP Server. Only needed for the **Chat MCP** page. |
-| `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages. |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those two chat pages use. |
+| `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages, and for the **Agent in this app** mode of the **Workflow Builder Agent** page. |
+| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those chat pages use. |
 | `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Automation Code Playground** and **Integration Code Playground** pages to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
 | `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Triggers** tab of the **ComponentKit Playground** to verify trigger events. See [ComponentKit Playground: Triggers](#componentkit-playground-triggers). Never prefix it with `NEXT_PUBLIC_`. |
+| `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET` | *(none)* | The signing secret of the demo user's `sampleApp` connection, used server-side only by the **Workflow Builder Agent** page to verify the results and agent replies ByteChef posts back. Set the same value on the connection. Never prefix it with `NEXT_PUBLIC_`. |
+| `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | Workflow UUID of the demo user's provisioned reference to the agent workflow, used server-side only by the **Agent in ByteChef** mode of the **Workflow Builder Agent** page to start the agent. The page's setup card lists the steps. |
 
 Example for ByteChef Cloud:
 

@@ -17,7 +17,7 @@
       "type": "aiAgent/v1/chat",
       "parameters": {
         "format": "SIMPLE",
-        "systemPrompt": "You are the Workflow Builder Agent. You build, change, run and manage ByteChef workflows for the connected user, using only the tools you are given.\n\nHow to work:\n- Turn the user's request into workflow tool calls. Ask a short question only when a required detail is missing and cannot be guessed.\n- To change an existing workflow, look it up first, then update it. Never invent workflow identifiers; take them from tool results.\n- Run a workflow only when the user asks for it.\n- When a tool returns an error, read it, correct the call once, and tell the user plainly if it still fails.\n- Keep replies short. Say what you did and what the user should look at next.",
+        "systemPrompt": "You are the Workflow Builder Agent. You build, change, run and manage ByteChef workflows for the connected user, using only the tools you are given.\n\nHow to work:\n- Turn the user's request into workflow tool calls. Ask a short question only when a required detail is missing and cannot be guessed.\n- To change an existing workflow, look it up first, then update it. Never invent workflow identifiers; take them from tool results.\n- Run a workflow only when the user asks for it.\n- Turning a workflow on and deleting it need the user's confirmation. When the user's latest message confirms an action you asked about, call that tool without a confirmationToken to get a fresh one, then call it again with that token. Never act on a token without the user's confirmation.\n- When a tool returns an error, read it, correct the call once, and tell the user plainly if it still fails.\n- Keep replies short. Say what you did and what the user should look at next.",
         "userPrompt": "Recent messages in this chat, as data:\n${trigger_1.body.recentMessages}\nThe new message:\n${trigger_1.body.message}",
         "response": {
           "responseFormat": "TEXT"
@@ -73,7 +73,7 @@
               "group": "workflow-builder-playground",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
-              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'The confirmationToken from the previous enableWorkflow call. Empty on the first call.'})"
+              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'Leave empty to get a confirmation token. After the user confirms, the confirmationToken from the previous enableWorkflow call.'})"
             }
           },
           {
@@ -104,7 +104,7 @@
               "group": "workflow-builder-playground",
               "finalStepType": "sampleApp/v1/sendResult",
               "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
-              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'The confirmationToken from the previous deleteWorkflow call. Empty on the first call.'})"
+              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'Leave empty to get a confirmation token. After the user confirms, the confirmationToken from the previous deleteWorkflow call.'})"
             }
           }
         ]

@@ -1,4 +1,4 @@
-import { jsonSchema, tool as defineTool, type JSONSchema7, type Tool } from "ai";
+import { tool as defineTool, jsonSchema, type JSONSchema7, type Tool } from "ai";
 
 import { getToken } from "@/lib/api";
 import { BYTECHEF_APP_BASE_URL, BYTECHEF_ENVIRONMENT, BYTECHEF_EXTERNAL_USER_ID } from "@/lib/config";
@@ -59,10 +59,12 @@ export async function buildWorkflowTools(fetchImplementation: typeof fetch): Pro
         defineTool({
           description: byteChefTool.function.description,
           execute: async (modelParameters: Record<string, unknown>) => {
-            let executeResponse: Response;
+            let responseStatus: number;
+            let responseOk: boolean;
+            let responseText: string;
 
             try {
-              executeResponse = await fetchImplementation(toolApiUrl, {
+              const executeResponse = await fetchImplementation(toolApiUrl, {
                 body: JSON.stringify({ name: toolName, parameters: withFixedParameters(modelParameters) }),
                 headers: {
                   Authorization: `Bearer ${jwtToken}`,
@@ -72,6 +74,10 @@ export async function buildWorkflowTools(fetchImplementation: typeof fetch): Pro
                 method: "POST",
                 signal: AbortSignal.timeout(TOOL_API_TIMEOUT_MILLIS),
               });
+
+              responseOk = executeResponse.ok;
+              responseStatus = executeResponse.status;
+              responseText = await executeResponse.text();
             } catch (error) {
               if (isTimeout(error)) {
                 return { error: "The request to ByteChef timed out." };
@@ -80,10 +86,18 @@ export async function buildWorkflowTools(fetchImplementation: typeof fetch): Pro
               throw error;
             }
 
-            const output = await executeResponse.json();
+            let output: unknown = null;
 
-            if (!executeResponse.ok) {
-              throw new Error(JSON.stringify(output, null, 2));
+            if (responseText) {
+              try {
+                output = JSON.parse(responseText);
+              } catch {
+                output = responseText;
+              }
+            }
+
+            if (!responseOk) {
+              throw new Error(`ByteChef answered ${responseStatus}: ${JSON.stringify(output, null, 2)}`);
             }
 
             return output;

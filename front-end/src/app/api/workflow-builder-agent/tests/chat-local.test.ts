@@ -6,13 +6,13 @@ import { buildWorkflowTools } from "@/lib/workflow-builder-agent/build-workflow-
 import { WORKFLOW_BUILDER_FINAL_STEP_TYPE, WORKFLOW_BUILDER_GROUP } from "@/lib/workflow-builder-agent/constants";
 
 const TOOL_NAMES = [
-  "createWorkflow",
-  "deleteWorkflow",
-  "getWorkflow",
-  "listWorkflows",
-  "publishWorkflow",
-  "runWorkflow",
-  "updateWorkflow",
+  "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW",
+  "CONNECTEDUSERWORKFLOW_DELETE_WORKFLOW",
+  "CONNECTEDUSERWORKFLOW_DISABLE_WORKFLOW",
+  "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW",
+  "CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS",
+  "CONNECTEDUSERWORKFLOW_RUN_WORKFLOW_NOW",
+  "CONNECTEDUSERWORKFLOW_UPDATE_WORKFLOW",
 ];
 
 function toolDefinition(name: string) {
@@ -57,7 +57,7 @@ describe("buildWorkflowTools", () => {
     );
   });
 
-  it("buildsSevenToolsWithoutFixedParameters", async () => {
+  it("buildsTheWorkflowToolsWithoutFixedParameters", async () => {
     const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
 
     expect(Object.keys(tools).sort()).toEqual(TOOL_NAMES);
@@ -79,12 +79,12 @@ describe("buildWorkflowTools", () => {
   it("executeSendsTheFixedParameters", async () => {
     const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
 
-    await executeTool(tools, "createWorkflow", { group: "x", prompt: "p" });
+    await executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { group: "x", prompt: "p" });
 
     const postCall = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
     const postBody = JSON.parse(postCall![1].body as string);
 
-    expect(postBody.name).toBe("createWorkflow");
+    expect(postBody.name).toBe("CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW");
     expect(postBody.parameters).toEqual({
       finalStepType: WORKFLOW_BUILDER_FINAL_STEP_TYPE,
       group: WORKFLOW_BUILDER_GROUP,
@@ -100,7 +100,7 @@ describe("buildWorkflowTools", () => {
       throw new DOMException("The operation was aborted.", "AbortError");
     });
 
-    await expect(executeTool(tools, "createWorkflow", { prompt: "p" })).resolves.toEqual({
+    await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { prompt: "p" })).resolves.toEqual({
       error: "The request to ByteChef timed out.",
     });
   });
@@ -112,9 +112,35 @@ describe("buildWorkflowTools", () => {
       throw new DOMException("The operation timed out.", "TimeoutError");
     });
 
-    await expect(executeTool(tools, "runWorkflow", { prompt: "p" })).resolves.toEqual({
+    await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_RUN_WORKFLOW_NOW", { prompt: "p" })).resolves.toEqual({
       error: "The request to ByteChef timed out.",
     });
+  });
+
+  it("executeTurnsATimeoutDuringTheBodyReadIntoAToolError", async () => {
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
+
+    fetchMock.mockImplementation(async () => {
+      const response = new Response("{}", { status: 200 });
+
+      vi.spyOn(response, "text").mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+
+      return response;
+    });
+
+    await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_RUN_WORKFLOW_NOW", { prompt: "p" })).resolves.toEqual({
+      error: "The request to ByteChef timed out.",
+    });
+  });
+
+  it("executeNamesTheStatusWhenAnErrorBodyIsNotJson", async () => {
+    const tools = await buildWorkflowTools(fetchMock as unknown as typeof fetch);
+
+    fetchMock.mockImplementation(async () => new Response("<html>Bad gateway</html>", { status: 502 }));
+
+    await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { prompt: "p" })).rejects.toThrow(
+      "ByteChef answered 502"
+    );
   });
 
   it("executeRethrowsOtherFailures", async () => {
@@ -124,7 +150,7 @@ describe("buildWorkflowTools", () => {
       throw new TypeError("fetch failed");
     });
 
-    await expect(executeTool(tools, "createWorkflow", { prompt: "p" })).rejects.toThrow("fetch failed");
+    await expect(executeTool(tools, "CONNECTEDUSERWORKFLOW_CREATE_WORKFLOW", { prompt: "p" })).rejects.toThrow("fetch failed");
   });
 
   it("returnsNoToolsWhenTheListingFails", async () => {

@@ -20,6 +20,25 @@ function readConfirmationToken(body: unknown): string | null {
   return null;
 }
 
+async function callWithConfirmationRoundTrip(
+  toolName: string,
+  workflowUuid: string
+): Promise<{ body: unknown; status: number }> {
+  const firstAnswer = await callWorkflowTool(toolName, { workflowUuid });
+
+  if (firstAnswer.status < 200 || firstAnswer.status >= 300) {
+    return firstAnswer;
+  }
+
+  const confirmationToken = readConfirmationToken(firstAnswer.body);
+
+  if (!confirmationToken) {
+    return firstAnswer;
+  }
+
+  return callWorkflowTool(toolName, { confirmationToken, workflowUuid });
+}
+
 export async function GET(): Promise<NextResponse> {
   const answer = await callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
 
@@ -47,12 +66,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  let answer = await callWorkflowTool(toolName, { workflowUuid: payload.workflowUuid });
-  const confirmationToken = readConfirmationToken(answer.body);
-
-  if (confirmationToken) {
-    answer = await callWorkflowTool(toolName, { confirmationToken, workflowUuid: payload.workflowUuid });
-  }
+  const answer = await callWithConfirmationRoundTrip(toolName, payload.workflowUuid);
 
   return NextResponse.json(answer.body, { status: answer.status });
 }

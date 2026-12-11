@@ -10,6 +10,8 @@ const ACTION_TOOL_NAMES: Record<string, string> = {
   run: "CONNECTEDUSERWORKFLOW_RUN_WORKFLOW_NOW",
 };
 
+const CONFIRMED_ACTIONS = new Set(["CONNECTEDUSERWORKFLOW_DELETE_WORKFLOW", "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW"]);
+
 function readConfirmationToken(body: unknown): string | null {
   if (body && typeof body === "object" && "confirmationToken" in body) {
     const confirmationToken = (body as { confirmationToken: unknown }).confirmationToken;
@@ -26,7 +28,7 @@ async function callWithConfirmationRoundTrip(
 ): Promise<{ body: unknown; status: number }> {
   const firstAnswer = await callWorkflowTool(toolName, { workflowUuid });
 
-  if (firstAnswer.status < 200 || firstAnswer.status >= 300) {
+  if (!CONFIRMED_ACTIONS.has(toolName) || firstAnswer.status < 200 || firstAnswer.status >= 300) {
     return firstAnswer;
   }
 

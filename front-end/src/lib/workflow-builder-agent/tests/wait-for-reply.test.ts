@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REPLY_TIMEOUT_MILLIS } from "@/lib/workflow-builder-agent/constants";
-import { NO_REPLY_MESSAGE, POLL_INTERVAL_MILLIS, waitForReply } from "@/lib/workflow-builder-agent/wait-for-reply";
+import {
+  MAX_CONSECUTIVE_POLL_FAILURES,
+  NO_REPLY_MESSAGE,
+  POLL_INTERVAL_MILLIS,
+  waitForReply,
+} from "@/lib/workflow-builder-agent/wait-for-reply";
 
 function fakeClock() {
   let currentMillis = 0;
@@ -92,14 +97,41 @@ describe("waitForReply", () => {
     expect(fetchCount).toBe(3);
   });
 
-  it("givesUpAtTheDeadlineWhenEveryPollFails", async () => {
+  it("rejectsAfterConsecutivePollFailures", async () => {
+    const clock = fakeClock();
+    let fetchCount = 0;
+
+    const waiting = waitForReply(
+      "request-4",
+      async () => {
+        fetchCount += 1;
+
+        throw new Error(`Bad gateway ${fetchCount}`);
+      },
+      clock.nowMillis,
+      clock.sleep
+    );
+
+    await expect(waiting).rejects.toThrow(`Bad gateway ${MAX_CONSECUTIVE_POLL_FAILURES}`);
+    expect(fetchCount).toBe(MAX_CONSECUTIVE_POLL_FAILURES);
+  });
+
+  it("keepsPollingWhenFailuresAreInterleavedWithSuccesses", async () => {
     const clock = fakeClock();
     let fetchCount = 0;
 
     const result = await waitForReply(
-      "request-4",
+      "request-6",
       async () => {
         fetchCount += 1;
+
+        if (fetchCount === 12) {
+          return "Built it.";
+        }
+
+        if (fetchCount % 3 === 0) {
+          return null;
+        }
 
         throw new Error("Bad gateway");
       },
@@ -107,8 +139,8 @@ describe("waitForReply", () => {
       clock.sleep
     );
 
-    expect(result).toBe(NO_REPLY_MESSAGE);
-    expect(fetchCount).toBe(REPLY_TIMEOUT_MILLIS / POLL_INTERVAL_MILLIS);
+    expect(result).toBe("Built it.");
+    expect(fetchCount).toBe(12);
   });
 
   it("stopsWhenTheSignalIsAborted", async () => {

@@ -1,0 +1,160 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/app/api/automation/forward", () => ({
+  forwardToByteChef: vi.fn(async () => NextResponse.json({})),
+}));
+
+import { forwardToByteChef } from "@/app/api/automation/forward";
+import { GET as listReplies, POST as postReply } from "@/app/api/workflow-builder-agent/replies/route";
+import { GET as listResultsRoute, POST as postResult } from "@/app/api/workflow-builder-agent/results/route";
+import { GET as listWorkflows, POST as postWorkflowAction } from "@/app/api/workflow-builder-agent/workflows/route";
+import { GET as listExecutions } from "@/app/api/workflow-builder-agent/workflows/[workflowUuid]/executions/route";
+import { resetReplyStoreForTests } from "@/lib/workflow-builder-agent/reply-store";
+import { resetResultStoreForTests } from "@/lib/workflow-builder-agent/result-store";
+
+const forwardMock = vi.mocked(forwardToByteChef);
+
+const SECRET = "whsec_test";
+
+function signedRequest(body: unknown, secret: string = SECRET, timestampMillis: number = Date.now()): Request {
+  const rawBody = JSON.stringify(body);
+  const signature = crypto.createHmac("sha256", secret).update(`${timestampMillis}.${rawBody}`).digest("hex");
+
+  return new Request("http://localhost:3000/api/workflow-builder-agent", {
+    body: rawBody,
+    headers: { "X-ByteChef-Signature": `t=${timestampMillis},v1=${signature}` },
+    method: "POST",
+  });
+}
+
+function workflowActionRequest(body: unknown): Request {
+  return new Request("http://localhost:3000/api/workflow-builder-agent/workflows", {
+    body: JSON.stringify(body),
+    method: "POST",
+  });
+}
+
+function forwardedToolBody(callIndex: number): { name: string; parameters: Record<string, unknown> } {
+  return JSON.parse(forwardMock.mock.calls[callIndex][2] as string);
+}
+
+describe("workflow builder agent routes", () => {
+  beforeEach(() => {
+    process.env.WORKFLOW_BUILDER_AGENT_SIGNING_SECRET = SECRET;
+
+    resetResultStoreForTests();
+    resetReplyStoreForTests();
+    forwardMock.mockReset();
+    forwardMock.mockImplementation(async () => NextResponse.json({}));
+  });
+
+  it("storesASignedResult", async () => {
+    const response = await postResult(signedRequest({ group: "workflow-builder-playground", result: "done" }));
+
+    expect(response.status).toBe(200);
+
+    const listed = await (await listResultsRoute()).json();
+
+    expect(listed).toHaveLength(1);
+    expect(listed[0].result).toBe("done");
+  });
+
+  it("rejectsAResultWithABadSignature", async () => {
+    const response = await postResult(
+      signedRequest({ group: "workflow-builder-playground", result: "done" }, "whsec_other")
+    );
+
+    expect(response.status).toBe(401);
+    expect((await response.json()).error).toBe("Signature does not match");
+    expect(await (await listResultsRoute()).json()).toEqual([]);
+  });
+
+  it("rejectsAStaleResult", async () => {
+    const response = await postResult(
+      signedRequest({ group: "workflow-builder-playground", result: "done" }, SECRET, Date.now() - 6 * 60 * 1000)
+    );
+
+    expect(response.status).toBe(401);
+    expect(await (await listResultsRoute()).json()).toEqual([]);
+  });
+
+  it("answers503WithoutASigningSecret", async () => {
+    delete process.env.WORKFLOW_BUILDER_AGENT_SIGNING_SECRET;
+
+    const response = await postResult(signedRequest({ group: "workflow-builder-playground", result: "done" }));
+
+    expect(response.status).toBe(503);
+    expect(await (await listResultsRoute()).json()).toEqual([]);
+  });
+
+  it("rejectsAReplyWithABadSignature", async () => {
+    const response = await postReply(signedRequest({ reply: "hi", requestId: "r1" }, "whsec_other"));
+
+    expect(response.status).toBe(401);
+
+    const replyResponse = await listReplies(new Request("http://localhost:3000/api/x?requestId=r1"));
+
+    expect(await replyResponse.json()).toEqual({ reply: null });
+  });
+
+  it("returnsAReplyOnceByRequestId", async () => {
+    const response = await postReply(signedRequest({ reply: "Built it.", requestId: "r1" }));
+
+    expect(response.status).toBe(200);
+
+    const url = "http://localhost:3000/api/workflow-builder-agent/replies?requestId=r1";
+
+    expect(await (await listReplies(new Request(url))).json()).toEqual({ reply: "Built it." });
+    expect(await (await listReplies(new Request(url))).json()).toEqual({ reply: null });
+  });
+
+  it("listsTheGroupsWorkflowsThroughTheListTool", async () => {
+    await listWorkflows();
+
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+    expect(forwardMock.mock.calls[0][0]).toBe("POST");
+    expect(forwardMock.mock.calls[0][1]).toBe("/1234567890/tools");
+
+    const body = forwardedToolBody(0);
+
+    expect(body.name).toBe("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS");
+    expect(body.parameters).toMatchObject({ group: "workflow-builder-playground", scope: "GROUP" });
+  });
+
+  it("enablesWithTheConfirmationRoundTrip", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json({ confirmationToken: "tok" }));
+    forwardMock.mockResolvedValueOnce(NextResponse.json({ message: "Enabled." }));
+
+    const response = await postWorkflowAction(workflowActionRequest({ action: "enable", workflowUuid: "wf-1" }));
+
+    expect(forwardMock).toHaveBeenCalledTimes(2);
+    expect(forwardedToolBody(0).name).toBe("CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW");
+    expect(forwardedToolBody(1).parameters).toMatchObject({ confirmationToken: "tok", workflowUuid: "wf-1" });
+    expect(await response.json()).toEqual({ message: "Enabled." });
+  });
+
+  it("doesNotCallTwiceWithoutAConfirmationToken", async () => {
+    forwardMock.mockResolvedValueOnce(NextResponse.json({ message: "Paused." }));
+
+    const response = await postWorkflowAction(workflowActionRequest({ action: "disable", workflowUuid: "wf-1" }));
+
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+    expect(forwardedToolBody(0).name).toBe("CONNECTEDUSERWORKFLOW_DISABLE_WORKFLOW");
+    expect(await response.json()).toEqual({ message: "Paused." });
+  });
+
+  it("rejectsAnUnknownWorkflowAction", async () => {
+    const response = await postWorkflowAction(workflowActionRequest({ action: "explode", workflowUuid: "wf-1" }));
+
+    expect(response.status).toBe(400);
+    expect(forwardMock).not.toHaveBeenCalled();
+  });
+
+  it("forwardsTheExecutionsPath", async () => {
+    await listExecutions(new Request("http://localhost:3000"), { params: Promise.resolve({ workflowUuid: "wf-1" }) });
+
+    expect(forwardMock).toHaveBeenCalledWith("GET", "/automation/workflows/wf-1/executions");
+  });
+});

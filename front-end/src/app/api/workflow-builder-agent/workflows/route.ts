@@ -1,0 +1,52 @@
+import { callWorkflowTool } from "@/app/api/workflow-builder-agent/tool";
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+const ACTION_TOOL_NAMES: Record<string, string> = {
+  delete: "CONNECTEDUSERWORKFLOW_DELETE_WORKFLOW",
+  disable: "CONNECTEDUSERWORKFLOW_DISABLE_WORKFLOW",
+  enable: "CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW",
+  run: "CONNECTEDUSERWORKFLOW_RUN_WORKFLOW_NOW",
+};
+
+function readConfirmationToken(body: unknown): string | null {
+  if (body && typeof body === "object" && "confirmationToken" in body) {
+    const confirmationToken = (body as { confirmationToken: unknown }).confirmationToken;
+
+    return typeof confirmationToken === "string" && confirmationToken ? confirmationToken : null;
+  }
+
+  return null;
+}
+
+export async function GET(): Promise<NextResponse> {
+  const answer = await callWorkflowTool("CONNECTEDUSERWORKFLOW_LIST_WORKFLOWS", { scope: "GROUP" });
+
+  return NextResponse.json(answer.body, { status: answer.status });
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  let payload: { action?: unknown; workflowUuid?: unknown };
+
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Body is not valid JSON" }, { status: 400 });
+  }
+
+  const toolName = typeof payload.action === "string" ? ACTION_TOOL_NAMES[payload.action] : undefined;
+
+  if (!toolName || typeof payload.workflowUuid !== "string" || !payload.workflowUuid) {
+    return NextResponse.json({ error: "action (enable, disable, delete, run) and workflowUuid are required" }, { status: 400 });
+  }
+
+  let answer = await callWorkflowTool(toolName, { workflowUuid: payload.workflowUuid });
+  const confirmationToken = readConfirmationToken(answer.body);
+
+  if (confirmationToken) {
+    answer = await callWorkflowTool(toolName, { confirmationToken, workflowUuid: payload.workflowUuid });
+  }
+
+  return NextResponse.json(answer.body, { status: answer.status });
+}

@@ -13,6 +13,7 @@ export function ResultsFeed() {
 
   useEffect(() => {
     let cancelled = false;
+    let pollTimeout: ReturnType<typeof setTimeout> | undefined;
 
     const loadResults = async () => {
       try {
@@ -37,14 +38,20 @@ export function ResultsFeed() {
       }
     };
 
-    loadResults();
+    const pollResults = async () => {
+      await loadResults();
 
-    const pollInterval = setInterval(loadResults, POLL_INTERVAL_MILLIS);
+      if (!cancelled) {
+        pollTimeout = setTimeout(pollResults, POLL_INTERVAL_MILLIS);
+      }
+    };
+
+    pollResults();
 
     return () => {
       cancelled = true;
 
-      clearInterval(pollInterval);
+      clearTimeout(pollTimeout);
     };
   }, []);
 

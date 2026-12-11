@@ -1,12 +1,9 @@
 "use client";
 
+import { CollapsibleCard } from "@/components/playground/collapsible-card";
 import { PrepareWorkflowCard } from "@/components/playground/prepare-workflow-card";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { AgentModeType } from "@/components/workflow-builder-agent/mode-toggle";
 import agentWorkflow from "@/lib/workflow-builder-agent/agent-workflow.json";
-import { ChevronDownIcon } from "lucide-react";
-import { twMerge } from "tailwind-merge";
 
 const AGENT_WORKFLOW_JSON = JSON.stringify(agentWorkflow, null, 2);
 
@@ -97,37 +94,20 @@ export function SetupCard({ mode }: SetupCardPropsI) {
   }
 
   return (
-    <Collapsible defaultOpen render={<Card />}>
-      <CardHeader>
-        <CardTitle>
-          <CollapsibleTrigger className="group flex w-full items-center justify-between gap-4 text-left">
-            Set up: Agent in this app
-            <ChevronDownIcon
-              className={twMerge(
-                "size-5 shrink-0 text-muted-foreground transition-transform",
-                "group-data-[panel-open]:rotate-180"
-              )}
-            />
-          </CollapsibleTrigger>
-        </CardTitle>
+    <CollapsibleCard
+      description={
+        "The agent runs in this app and calls the workflow tools through the Embedded Tool API. " +
+        "Building a workflow takes a while: each one is generated while the request waits."
+      }
+      title="Set up: Agent in this app"
+    >
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <SharedSteps />
 
-        <CardDescription>
-          The agent runs in this app and calls the workflow tools through the Embedded Tool API. Building a workflow
-          takes a while: each one is generated while the request waits.
-        </CardDescription>
-      </CardHeader>
-
-      <CollapsibleContent>
-        <CardContent>
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <SharedSteps />
-
-            <li>
-              Set <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> for the agent&apos;s model.
-            </li>
-          </ol>
-        </CardContent>
-      </CollapsibleContent>
-    </Collapsible>
+        <li>
+          Set <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> for the agent&apos;s model.
+        </li>
+      </ol>
+    </CollapsibleCard>
   );
 }

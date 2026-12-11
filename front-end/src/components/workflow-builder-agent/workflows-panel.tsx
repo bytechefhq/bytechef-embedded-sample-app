@@ -214,6 +214,7 @@ export function WorkflowsPanel({ refreshKey }: WorkflowsPanelPropsI) {
 
         if (!response.ok) {
           setListError(await readHttpError(response));
+          setWorkflows([]);
 
           return;
         }
@@ -222,6 +223,7 @@ export function WorkflowsPanel({ refreshKey }: WorkflowsPanelPropsI) {
 
         if (!Array.isArray(body)) {
           setListError(JSON.stringify(body, null, 2));
+          setWorkflows([]);
 
           return;
         }
@@ -231,6 +233,7 @@ export function WorkflowsPanel({ refreshKey }: WorkflowsPanelPropsI) {
       } catch (error) {
         if (!cancelled) {
           setListError(error instanceof Error ? error.message : String(error));
+          setWorkflows([]);
         }
       } finally {
         if (!cancelled) {

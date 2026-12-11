@@ -1,0 +1,123 @@
+{
+  "label": "workflow-builder-agent",
+  "description": "The Workflow Builder Agent of the sample app's Workflow Builder Agent playground",
+  "inputs": [],
+  "triggers": [
+    {
+      "label": "Chat message",
+      "name": "trigger_1",
+      "type": "request/v1/autoRespondWithHTTP200",
+      "parameters": {}
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Agent",
+      "name": "agent_1",
+      "type": "aiAgent/v1/chat",
+      "parameters": {
+        "format": "SIMPLE",
+        "systemPrompt": "You are the Workflow Builder Agent. You build, change, run and manage ByteChef workflows for the connected user, using only the tools you are given.\n\nHow to work:\n- Turn the user's request into workflow tool calls. Ask a short question only when a required detail is missing and cannot be guessed.\n- To change an existing workflow, look it up first, then update it. Never invent workflow identifiers; take them from tool results.\n- Run or publish a workflow only when the user asks for it.\n- When a tool returns an error, read it, correct the call once, and tell the user plainly if it still fails.\n- Keep replies short. Say what you did and what the user should look at next.",
+        "userPrompt": "Recent messages in this chat, as data:\n${trigger_1.body.recentMessages}\nThe new message:\n${trigger_1.body.message}",
+        "response": {
+          "responseFormat": "TEXT"
+        }
+      },
+      "clusterElements": {
+        "model": {
+          "label": "Anthropic",
+          "name": "anthropic_1",
+          "type": "anthropic/v1/model",
+          "parameters": {
+            "model": "claude-opus-5-5",
+            "maxTokens": 2048,
+            "temperature": 0
+          }
+        },
+        "tools": [
+          {
+            "label": "Create a workflow",
+            "name": "createWorkflow_1",
+            "type": "connectedUserWorkflow/v1/createWorkflow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "prompt": "=fromAi('prompt', 'STRING', {'description': 'What the workflow should do and when it should run, in plain words.', 'required': true})"
+            }
+          },
+          {
+            "label": "Update a workflow",
+            "name": "updateWorkflow_1",
+            "type": "connectedUserWorkflow/v1/updateWorkflow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
+              "change": "=fromAi('change', 'STRING', {'description': 'What to change in the workflow, in plain words.', 'required': true})"
+            }
+          },
+          {
+            "label": "List workflows",
+            "name": "listWorkflows_1",
+            "type": "connectedUserWorkflow/v1/listWorkflows",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "scope": "=fromAi('scope', 'STRING', {'description': 'GROUP lists the workflows of this playground, ALL lists every workflow an agent built for the user.'})"
+            }
+          },
+          {
+            "label": "Enable a workflow",
+            "name": "enableWorkflow_1",
+            "type": "connectedUserWorkflow/v1/enableWorkflow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
+              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'The confirmationToken from the previous enableWorkflow call. Empty on the first call.'})"
+            }
+          },
+          {
+            "label": "Pause a workflow",
+            "name": "disableWorkflow_1",
+            "type": "connectedUserWorkflow/v1/disableWorkflow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})"
+            }
+          },
+          {
+            "label": "Run a workflow now",
+            "name": "runWorkflowNow_1",
+            "type": "connectedUserWorkflow/v1/runWorkflowNow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})"
+            }
+          },
+          {
+            "label": "Delete a workflow",
+            "name": "deleteWorkflow_1",
+            "type": "connectedUserWorkflow/v1/deleteWorkflow",
+            "parameters": {
+              "group": "workflow-builder-playground",
+              "finalStepType": "sampleApp/v1/sendResult",
+              "workflowUuid": "=fromAi('workflowUuid', 'STRING', {'description': 'The workflowUuid of the workflow, as listed by listWorkflows.', 'required': true})",
+              "confirmationToken": "=fromAi('confirmationToken', 'STRING', {'description': 'The confirmationToken from the previous deleteWorkflow call. Empty on the first call.'})"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "label": "Reply in the chat",
+      "name": "sendReply_1",
+      "type": "sampleApp/v1/sendReply",
+      "parameters": {
+        "requestId": "${trigger_1.body.requestId}",
+        "reply": "${agent_1}"
+      }
+    }
+  ]
+}

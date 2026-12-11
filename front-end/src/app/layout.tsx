@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowRightLeftIcon,
+  BotIcon,
   CalendarIcon,
   ChartPieIcon,
   CodeXmlIcon,
@@ -48,6 +49,7 @@ const navigation = [
   { name: 'Automation Code Playground', href: '/automation-code-playground', icon: FileCodeIcon },
   { name: 'ComponentKit Chat', href: '/chat-component-kit', icon: MessageCircleIcon },
   { name: 'MCP Chat', href: '/chat-mcp', icon: MessageCircleIcon },
+  { name: 'Workflow Builder Agent', href: '/workflow-builder-agent', icon: BotIcon },
   { name: 'Automations', href: '/automations', icon: WorkflowIcon },
   { name: 'Automation Hub', href: '/automation-hub', icon: LayoutGridIcon },
   { name: 'Integrations', href: '/integrations', icon: SquareIcon },

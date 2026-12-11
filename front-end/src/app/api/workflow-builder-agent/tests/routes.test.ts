@@ -124,15 +124,50 @@ describe("workflow builder agent routes", () => {
   });
 
   it("enablesWithTheConfirmationRoundTrip", async () => {
-    forwardMock.mockResolvedValueOnce(NextResponse.json({ confirmationToken: "tok" }));
-    forwardMock.mockResolvedValueOnce(NextResponse.json({ message: "Enabled." }));
+    forwardMock.mockResolvedValueOnce(
+      NextResponse.json({
+        confirmationToken: "tok",
+        message: "Ask the user to confirm turning on Daily report.",
+        workflowUuid: "wf-1",
+      })
+    );
+    forwardMock.mockResolvedValueOnce(
+      NextResponse.json({ confirmationToken: null, message: "Daily report is on.", workflowUuid: "wf-1" })
+    );
 
     const response = await postWorkflowAction(workflowActionRequest({ action: "enable", workflowUuid: "wf-1" }));
 
     expect(forwardMock).toHaveBeenCalledTimes(2);
     expect(forwardedToolBody(0).name).toBe("CONNECTEDUSERWORKFLOW_ENABLE_WORKFLOW");
+    expect(forwardedToolBody(0).parameters.confirmationToken).toBeUndefined();
     expect(forwardedToolBody(1).parameters).toMatchObject({ confirmationToken: "tok", workflowUuid: "wf-1" });
-    expect(await response.json()).toEqual({ message: "Enabled." });
+    expect(await response.json()).toEqual({
+      confirmationToken: null,
+      message: "Daily report is on.",
+      workflowUuid: "wf-1",
+    });
+  });
+
+  it("makesOneCallToEnableAWorkflowThatIsAlreadyOn", async () => {
+    forwardMock.mockResolvedValueOnce(
+      NextResponse.json({ message: "Daily report is already on.", workflowUuid: "wf-1" })
+    );
+
+    const response = await postWorkflowAction(workflowActionRequest({ action: "enable", workflowUuid: "wf-1" }));
+
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+    expect(await response.json()).toEqual({ message: "Daily report is already on.", workflowUuid: "wf-1" });
+  });
+
+  it("doesNotRetryAFirstCallThatErrors", async () => {
+    forwardMock.mockResolvedValueOnce(
+      NextResponse.json({ confirmationToken: "tok", error: "Not allowed" }, { status: 403 })
+    );
+
+    const response = await postWorkflowAction(workflowActionRequest({ action: "enable", workflowUuid: "wf-1" }));
+
+    expect(forwardMock).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(403);
   });
 
   it("doesNotCallTwiceWithoutAConfirmationToken", async () => {

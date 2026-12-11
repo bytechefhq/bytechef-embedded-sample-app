@@ -186,6 +186,15 @@ the mapping for `field_mapping`. With those versions the dialog shows the workfl
 SDK build with the fix (see [Developing with the Embedded React SDK](#developing-with-the-embedded-react-sdk)) to see the
 mapping UI; the page lists what to check.
 
+### AI Copilot in the builder and the Automation Hub
+
+The embedded builder on `/automations/{uuid}` and inside the Automation Hub shows ByteChef's AI Copilot: a **Copilot**
+item in the builder's right sidebar opens a chat that explains the workflow (**Ask**) or builds and changes it
+(**Build**), confined to the demo user's own workflow. The Automation Hub's **Create with AI** button creates a blank
+automation from a description and opens it with the Copilot building it. Nothing in this app turns them on: they appear
+when the ByteChef server has `bytechef.ai.copilot.enabled=true` and an AI provider enabled under **Settings > AI > AI
+Providers**. Without that, the builder has no Copilot item and the Hub has no **Create with AI** button.
+
 ### Workflow Builder Agent
 
 The **Workflow Builder Agent** page (`/workflow-builder-agent`) lets an agent build and manage the demo user's

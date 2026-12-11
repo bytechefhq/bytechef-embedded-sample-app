@@ -68,6 +68,12 @@ class SignedPostTest {
         String signature = fakeActionContext.header(SignedPost.SIGNATURE_HEADER);
 
         assertTrue(signature.matches("t=\\d+,v1=[0-9a-f]{64}"), signature);
+
+        String timestamp = signature.substring(2, signature.indexOf(','));
+        long timestampMillis = Long.parseLong(timestamp);
+        String expectedSignature = SignedPost.signatureHeader("whsec_test", timestampMillis, "{\"result\":\"done\"}");
+
+        assertEquals(expectedSignature, signature);
     }
 
     @Test

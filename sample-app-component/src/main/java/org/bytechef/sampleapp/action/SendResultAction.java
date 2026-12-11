@@ -18,7 +18,6 @@ public final class SendResultAction {
 
     public static final String GROUP = "group";
     public static final String RESULT = "result";
-    public static final String STATUS_CODE = "statusCode";
 
     public static final ModifiableActionDefinition ACTION_DEFINITION = action("sendResult")
         .title("Send result")
@@ -30,7 +29,7 @@ public final class SendResultAction {
             string(RESULT)
                 .label("Result")
                 .required(true))
-        .output(outputSchema(object().properties(integer(STATUS_CODE))))
+        .output(outputSchema(object().properties(integer(SignedPost.STATUS_CODE))))
         .perform(SendResultAction::perform);
 
     private SendResultAction() {
@@ -49,6 +48,6 @@ public final class SendResultAction {
             connectionParameters.getRequiredString(SampleAppConnection.SIGNING_SECRET),
             "/api/workflow-builder-agent/results", fields);
 
-        return Map.of(STATUS_CODE, statusCode);
+        return Map.of(SignedPost.STATUS_CODE, statusCode);
     }
 }

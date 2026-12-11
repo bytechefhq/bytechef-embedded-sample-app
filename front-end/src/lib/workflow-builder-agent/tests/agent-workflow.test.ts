@@ -11,6 +11,8 @@ interface WorkflowTaskI {
   type: string;
 }
 
+const TOOL_NAME_PATTERN = /\b[a-z]+Workflows?(?:Now)?\b/g;
+
 const TOOLS_WITHOUT_FINAL_STEP_TYPE = ["connectedUserWorkflow/v1/listWorkflows"];
 
 const tasks = agentWorkflow.tasks as WorkflowTaskI[];
@@ -41,6 +43,29 @@ describe("agent workflow", () => {
 
     expect(lastTask.type).toBe("sampleApp/v1/sendReply");
     expect(lastTask.parameters).toEqual({ reply: "${agent_1}", requestId: "${trigger_1.body.requestId}" });
+  });
+
+  it("agentWorkflowNamesEveryToolAfterItsAction", () => {
+    for (const tool of workflowTools) {
+      expect(tool.parameters.toolName).toBe(tool.type.split("/").pop());
+      expect(typeof tool.parameters.toolDescription).toBe("string");
+      expect(String(tool.parameters.toolDescription).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("agentWorkflowMentionsOnlyToolNamesItDefines", () => {
+    const toolNames = workflowTools.map((tool) => tool.parameters.toolName);
+    const agentText = [
+      WORKFLOW_BUILDER_SYSTEM_PROMPT,
+      ...workflowTools.flatMap((tool) => Object.values(tool.parameters).map(String)),
+    ].join("\n");
+    const mentionedToolNames = new Set(agentText.match(TOOL_NAME_PATTERN) ?? []);
+
+    expect(mentionedToolNames.size).toBeGreaterThan(0);
+
+    for (const mentionedToolName of mentionedToolNames) {
+      expect(toolNames).toContain(mentionedToolName);
+    }
   });
 
   it("agentWorkflowUsesTheSharedSystemPrompt", () => {

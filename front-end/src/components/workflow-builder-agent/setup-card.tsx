@@ -49,8 +49,8 @@ function SharedSteps() {
         <code>http://host.docker.internal:3000</code>; for ByteChef Cloud, a tunnel such as{" "}
         <code>cloudflared tunnel --url http://localhost:3000</code>. From any host other than this machine,{" "}
         <code>src/proxy.ts</code> lets through only the signed <code>POST</code>s to{" "}
-        <code>/api/workflow-builder-agent/results</code> and <code>/api/workflow-builder-agent/replies</code> and
-        answers <code>404</code> to everything else.
+        <code>/api/workflow-builder-agent/results</code>, <code>/api/workflow-builder-agent/replies</code> and{" "}
+        <code>/api/trigger-events</code>, and answers <code>404</code> to everything else.
       </li>
 
       <li>

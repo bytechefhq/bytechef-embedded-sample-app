@@ -66,8 +66,8 @@ Every call below acts as the demo user. Replace the hosts, the environment and t
    as ByteChef reaches it, and `signingSecret` is the whole secret, `whsec_` prefix included; put the same value in
    `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET`. When ByteChef runs in Docker, `baseUrl` is
    `http://host.docker.internal:3000`; for ByteChef Cloud, use a tunnel. From any host other than the machine the app
-   runs on, `front-end/src/proxy.ts` lets through only the signed `POST`s to `/api/workflow-builder-agent/results` and
-   `/api/workflow-builder-agent/replies`.
+   runs on, `front-end/src/proxy.ts` lets through only the signed `POST`s to `/api/workflow-builder-agent/results`,
+   `/api/workflow-builder-agent/replies` and `/api/trigger-events`, and answers `404` to everything else.
 
    ```bash
    TOKEN=$(curl -s -X POST http://localhost:3001/api/token \

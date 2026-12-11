@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { readHttpError } from "@/lib/trigger-api/http-error";
 import { NO_REPLY_MESSAGE, waitForReply } from "@/lib/workflow-builder-agent/wait-for-reply";
-import { Loader2Icon, SendIcon } from "lucide-react";
+import { Loader2Icon, SendIcon, SquareIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -12,9 +12,12 @@ const RECENT_MESSAGE_COUNT = 10;
 
 const CHAT_STOPPED_MESSAGE = "The chat was closed.";
 
+const STOPPED_WAITING_MESSAGE =
+  "Stopped waiting for the agent. It may still finish in ByteChef, but its reply will not show here.";
+
 interface ChatMessageI {
   id: string;
-  role: "agent" | "error" | "user";
+  role: "agent" | "error" | "notice" | "user";
   text: string;
 }
 
@@ -33,6 +36,7 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const onAgentReplyRef = useRef(onAgentReply);
   const sendingRef = useRef(false);
+  const waitAbortControllerRef = useRef<AbortController | null>(null);
 
   onAgentReplyRef.current = onAgentReply;
 
@@ -65,9 +69,16 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
     sendingRef.current = true;
 
     const chatSignal = chatAbortControllerRef.current?.signal;
+    const waitAbortController = new AbortController();
+
+    waitAbortControllerRef.current = waitAbortController;
+
+    const sendSignal = chatSignal
+      ? AbortSignal.any([chatSignal, waitAbortController.signal])
+      : waitAbortController.signal;
 
     const recentMessages = messages
-      .filter((chatMessage) => chatMessage.role !== "error")
+      .filter((chatMessage) => chatMessage.role === "agent" || chatMessage.role === "user")
       .slice(-RECENT_MESSAGE_COUNT)
       .map((chatMessage) => ({ role: chatMessage.role, text: chatMessage.text }));
 
@@ -81,7 +92,7 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
         body: JSON.stringify({ message, recentMessages }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
-        signal: chatSignal,
+        signal: sendSignal,
       });
 
       if (!startResponse.ok) {
@@ -94,13 +105,13 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
 
       const reply = await waitForReply(
         requestId,
-        (pendingRequestId) => fetchReply(pendingRequestId, chatSignal),
+        (pendingRequestId) => fetchReply(pendingRequestId, sendSignal),
         Date.now,
         sleep,
-        chatSignal
+        sendSignal
       );
 
-      if (chatSignal?.aborted) {
+      if (sendSignal.aborted) {
         return;
       }
 
@@ -108,16 +119,36 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
 
       onAgentReplyRef.current();
     } catch (error) {
-      if (!chatSignal?.aborted) {
+      if (!sendSignal.aborted) {
         appendMessage("error", error instanceof Error ? error.message : String(error));
       }
     } finally {
-      sendingRef.current = false;
+      if (waitAbortControllerRef.current === waitAbortController) {
+        waitAbortControllerRef.current = null;
+        sendingRef.current = false;
 
-      if (!chatSignal?.aborted) {
-        setThinking(false);
+        if (!chatSignal?.aborted) {
+          setThinking(false);
+        }
       }
     }
+  };
+
+  const stopWaiting = () => {
+    const waitAbortController = waitAbortControllerRef.current;
+
+    if (!waitAbortController) {
+      return;
+    }
+
+    waitAbortControllerRef.current = null;
+    sendingRef.current = false;
+
+    waitAbortController.abort(new Error(STOPPED_WAITING_MESSAGE));
+
+    setThinking(false);
+
+    appendMessage("notice", STOPPED_WAITING_MESSAGE);
   };
 
   const submitMessage = (event: FormEvent<HTMLFormElement>) => {
@@ -164,7 +195,8 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
               "max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm",
               chatMessage.role === "user" && "self-end bg-primary text-primary-foreground",
               chatMessage.role === "agent" && "self-start bg-muted",
-              chatMessage.role === "error" && "self-start border border-red-200 bg-red-50 text-red-700"
+              chatMessage.role === "error" && "self-start border border-red-200 bg-red-50 text-red-700",
+              chatMessage.role === "notice" && "self-start border bg-background text-muted-foreground"
             )}
             key={chatMessage.id}
           >
@@ -176,6 +208,10 @@ export function ByteChefAgentChat({ onAgentReply }: ByteChefAgentChatPropsI) {
           <div className="flex items-center gap-2 self-start text-sm text-muted-foreground">
             <Loader2Icon className="size-4 animate-spin" />
             Thinking...
+            <Button onClick={stopWaiting} size="sm" type="button" variant="outline">
+              <SquareIcon className="mr-2 size-3" />
+              Stop
+            </Button>
           </div>
         )}
 

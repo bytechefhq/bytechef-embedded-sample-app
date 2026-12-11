@@ -1,11 +1,17 @@
-// Guards the app when it is exposed through a tunnel (or reached as host.docker.internal) for the Trigger API
-// Playground: a remote caller may only POST trigger events to the receiver. Everything else - the pages, the live
-// event stream, the subscription and code playground routes that act as the demo user or with the platform API key -
-// answers 404 unless the request comes from this machine.
+// Guards the app when it is exposed through a tunnel (or reached as host.docker.internal): a remote caller may only
+// POST to the signed receivers, the Trigger API Playground's trigger events and the Workflow Builder Agent's results
+// and replies. Everything else - the pages, the live event stream, the subscription and code playground routes that
+// act as the demo user or with the platform API key - answers 404 unless the request comes from this machine.
 
 import { type NextRequest, NextResponse } from "next/server";
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+const REMOTE_POST_PATHS = new Set([
+  "/api/trigger-events",
+  "/api/workflow-builder-agent/replies",
+  "/api/workflow-builder-agent/results",
+]);
 
 function hostnameOf(host: string): string {
   return host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0];
@@ -28,7 +34,7 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.next();
   }
 
-  if (request.method === "POST" && request.nextUrl.pathname === "/api/trigger-events") {
+  if (request.method === "POST" && REMOTE_POST_PATHS.has(request.nextUrl.pathname)) {
     return NextResponse.next();
   }
 

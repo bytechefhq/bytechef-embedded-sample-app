@@ -4,7 +4,7 @@ export const WORKFLOW_BUILDER_FINAL_STEP_TYPE = "sampleApp/v1/sendResult";
 
 export const MAX_RESULTS = 50;
 
-export const MAX_RESULT_GROUPS = 10;
+export const GROUP_WORKFLOWS_CACHE_MILLIS = 5000;
 
 export const REPLY_TIMEOUT_MILLIS = 300_000;
 

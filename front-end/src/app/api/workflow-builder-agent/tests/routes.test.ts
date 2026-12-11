@@ -11,6 +11,7 @@ import { GET as listReplies, POST as postReply } from "@/app/api/workflow-builde
 import { GET as listResultsRoute, POST as postResult } from "@/app/api/workflow-builder-agent/results/route";
 import { GET as listWorkflows, POST as postWorkflowAction } from "@/app/api/workflow-builder-agent/workflows/route";
 import { GET as listExecutions } from "@/app/api/workflow-builder-agent/workflows/[workflowUuid]/executions/route";
+import { resetGroupWorkflowsMemoForTests } from "@/app/api/workflow-builder-agent/tool";
 import { resetReplyStoreForTests } from "@/lib/workflow-builder-agent/reply-store";
 import { resetResultStoreForTests } from "@/lib/workflow-builder-agent/result-store";
 
@@ -46,6 +47,7 @@ describe("workflow builder agent routes", () => {
 
     resetResultStoreForTests();
     resetReplyStoreForTests();
+    resetGroupWorkflowsMemoForTests();
     forwardMock.mockReset();
     forwardMock.mockImplementation(async () => NextResponse.json({}));
   });

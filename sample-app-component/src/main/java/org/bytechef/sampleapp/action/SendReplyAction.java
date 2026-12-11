@@ -1,7 +1,7 @@
 package org.bytechef.sampleapp.action;
 
 import static com.bytechef.component.definition.ComponentDsl.action;
-import static com.bytechef.component.definition.ComponentDsl.bool;
+import static com.bytechef.component.definition.ComponentDsl.integer;
 import static com.bytechef.component.definition.ComponentDsl.object;
 import static com.bytechef.component.definition.ComponentDsl.outputSchema;
 import static com.bytechef.component.definition.ComponentDsl.string;
@@ -17,6 +17,7 @@ import org.bytechef.sampleapp.util.SignedPost;
 public final class SendReplyAction {
 
     public static final String REPLY = "reply";
+    public static final String STATUS_CODE = "statusCode";
     public static final String REQUEST_ID = "requestId";
 
     public static final ModifiableActionDefinition ACTION_DEFINITION = action("sendReply")
@@ -29,7 +30,7 @@ public final class SendReplyAction {
             string(REPLY)
                 .label("Reply")
                 .required(true))
-        .output(outputSchema(object().properties(bool("sent"))))
+        .output(outputSchema(object().properties(integer(STATUS_CODE))))
         .perform(SendReplyAction::perform);
 
     private SendReplyAction() {
@@ -43,11 +44,11 @@ public final class SendReplyAction {
         fields.put(REQUEST_ID, inputParameters.getRequiredString(REQUEST_ID));
         fields.put(REPLY, inputParameters.getRequiredString(REPLY));
 
-        SignedPost.post(
+        int statusCode = SignedPost.post(
             actionContext, connectionParameters.getRequiredString(SampleAppConnection.BASE_URL),
             connectionParameters.getRequiredString(SampleAppConnection.SIGNING_SECRET),
             "/api/workflow-builder-agent/replies", fields);
 
-        return Map.of("sent", true);
+        return Map.of(STATUS_CODE, statusCode);
     }
 }

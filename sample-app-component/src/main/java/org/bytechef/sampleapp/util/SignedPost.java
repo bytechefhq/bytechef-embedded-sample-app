@@ -18,6 +18,8 @@ public final class SignedPost {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
+    private static final HexFormat HEX_FORMAT = HexFormat.of();
+
     private SignedPost() {
     }
 
@@ -52,15 +54,13 @@ public final class SignedPost {
 
             byte[] digest = mac.doFinal((timestampMillis + "." + body).getBytes(StandardCharsets.UTF_8));
 
-            HexFormat hexFormat = HexFormat.of();
-
-            return "t=" + timestampMillis + ",v1=" + hexFormat.formatHex(digest);
+            return "t=" + timestampMillis + ",v1=" + HEX_FORMAT.formatHex(digest);
         } catch (NoSuchAlgorithmException | InvalidKeyException exception) {
             throw new IllegalStateException("Could not sign the request", exception);
         }
     }
 
-    public static void post(
+    public static int post(
         ActionContext actionContext, String baseUrl, String signingSecret, String path, Map<String, String> fields) {
 
         String body = body(fields);
@@ -79,6 +79,8 @@ public final class SignedPost {
         if (statusCode < 200 || statusCode >= 300) {
             throw new IllegalStateException("The sample app answered " + statusCode + " for POST " + path);
         }
+
+        return statusCode;
     }
 
     private static void appendString(StringBuilder sb, String value) {
@@ -95,7 +97,8 @@ public final class SignedPost {
                 case '\t' -> sb.append("\\t");
                 default -> {
                     if (character < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) character));
+                        sb.append("\\u");
+                        sb.append(HEX_FORMAT.toHexDigits(character));
                     } else {
                         sb.append(character);
                     }

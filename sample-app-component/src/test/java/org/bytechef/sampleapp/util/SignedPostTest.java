@@ -1,9 +1,13 @@
 package org.bytechef.sampleapp.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.bytechef.component.definition.Context.Http.Body;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.bytechef.sampleapp.FakeActionContext;
 import org.junit.jupiter.api.Test;
 
 class SignedPostTest {
@@ -38,5 +42,66 @@ class SignedPostTest {
     void testBodyEscapesControlCharactersAndKeepsNonAscii() {
         assertEquals(
             "{\"result\":\"\\u0001\u010d\"}", SignedPost.body(Map.of("result", "\u0001\u010d")));
+    }
+
+    @Test
+    void testBodyEscapesControlCharactersWithHexLetters() {
+        assertEquals("{\"result\":\"\\u001f\"}", SignedPost.body(Map.of("result", "\u001f")));
+    }
+
+    @Test
+    void testPostSendsTheSignedBodyAndReturnsTheStatusCode() {
+        FakeActionContext fakeActionContext = new FakeActionContext(200);
+
+        int statusCode = SignedPost.post(
+            fakeActionContext.actionContext(), "http://sample.test", "whsec_test", "/api/results",
+            Map.of("result", "done"));
+
+        assertEquals(200, statusCode);
+        assertEquals("http://sample.test/api/results", fakeActionContext.url());
+
+        Body body = fakeActionContext.body();
+
+        assertEquals("{\"result\":\"done\"}", body.getContent());
+        assertEquals("application/json", body.getMimeType());
+
+        String signature = fakeActionContext.header(SignedPost.SIGNATURE_HEADER);
+
+        assertTrue(signature.matches("t=\\d+,v1=[0-9a-f]{64}"), signature);
+    }
+
+    @Test
+    void testPostDropsTheTrailingSlashOfTheBaseUrl() {
+        FakeActionContext fakeActionContext = new FakeActionContext(204);
+
+        SignedPost.post(
+            fakeActionContext.actionContext(), "http://sample.test/", "whsec_test", "/api/results",
+            Map.of("result", "done"));
+
+        assertEquals("http://sample.test/api/results", fakeActionContext.url());
+    }
+
+    @Test
+    void testPostThrowsOnANon2xxStatus() {
+        FakeActionContext fakeActionContext = new FakeActionContext(401);
+
+        IllegalStateException exception = assertThrows(
+            IllegalStateException.class,
+            () -> SignedPost.post(
+                fakeActionContext.actionContext(), "http://sample.test", "whsec_test", "/api/results",
+                Map.of("result", "done")));
+
+        assertEquals("The sample app answered 401 for POST /api/results", exception.getMessage());
+    }
+
+    @Test
+    void testPostThrowsOnARedirectStatus() {
+        FakeActionContext fakeActionContext = new FakeActionContext(302);
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> SignedPost.post(
+                fakeActionContext.actionContext(), "http://sample.test", "whsec_test", "/api/results",
+                Map.of("result", "done")));
     }
 }

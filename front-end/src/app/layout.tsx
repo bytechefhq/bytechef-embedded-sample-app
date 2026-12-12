@@ -11,16 +11,17 @@ import {
   BotIcon,
   CalendarIcon,
   ChartPieIcon,
-  CodeXmlIcon,
-  FileCodeIcon,
   FilesIcon,
   FoldersIcon,
   HomeIcon,
   LayoutGridIcon,
   LinkIcon,
   MessageCircleIcon,
+  MessagesSquareIcon,
   PackagePlusIcon,
+  PlugZapIcon,
   SquareIcon,
+  StoreIcon,
   UsersIcon,
   WebhookIcon,
   WorkflowIcon,
@@ -32,28 +33,53 @@ const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const inter = Inter({ subsets: ["latin"] });
 
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: HomeIcon },
-  // { name: 'Team', href: '/team', icon: UsersIcon },
-  // { name: 'Projects', href: '/projects', icon: FoldersIcon },
-  // { name: 'Calendar', href: '/calendar', icon: CalendarIcon },
-  // { name: 'Documents', href: '/documents', icon: FilesIcon },
-  // { name: 'Reports', href: '/reports', icon: ChartPieIcon },
-  { name: 'ComponentKit Playground', href: '/component-kit', icon: FoldersIcon },
-  { name: 'App Event Playground', href: '/app-event', icon: ZapIcon },
-  { name: 'Request Playground', href: '/request', icon: WebhookIcon },
-  { name: 'Webhook Playground', href: '/webhook', icon: LinkIcon },
-  { name: 'Integration Code Playground', href: '/integration-code-playground', icon: CodeXmlIcon },
-  { name: 'Field Mapping Playground', href: '/field-mapping', icon: ArrowRightLeftIcon },
-  { name: 'Automation Playground', href: '/automation', icon: PackagePlusIcon },
-  { name: 'Automation Code Playground', href: '/automation-code-playground', icon: FileCodeIcon },
-  { name: 'ComponentKit Chat', href: '/chat-component-kit', icon: MessageCircleIcon },
-  { name: 'MCP Chat', href: '/chat-mcp', icon: MessageCircleIcon },
-  { name: 'Workflow Builder Agent', href: '/workflow-builder-agent', icon: BotIcon },
-  { name: 'Automations', href: '/automations', icon: WorkflowIcon },
-  { name: 'Automation Hub', href: '/automation-hub', icon: LayoutGridIcon },
-  { name: 'Integrations', href: '/integrations', icon: SquareIcon },
-  { name: 'Integration Marketplace', href: '/integration-marketplace', icon: LayoutGridIcon },
+// Grouped by what each page demonstrates. A group without a name has no heading.
+const navigationGroups = [
+  {
+    name: null,
+    items: [
+      { name: 'Dashboard', href: '/', icon: HomeIcon },
+      // { name: 'Team', href: '/team', icon: UsersIcon },
+      // { name: 'Projects', href: '/projects', icon: FoldersIcon },
+      // { name: 'Calendar', href: '/calendar', icon: CalendarIcon },
+      // { name: 'Documents', href: '/documents', icon: FilesIcon },
+      // { name: 'Reports', href: '/reports', icon: ChartPieIcon },
+    ],
+  },
+  {
+    name: 'Integrations',
+    items: [
+      { name: 'Integrations', href: '/integrations', icon: SquareIcon },
+      { name: 'Integration Marketplace', href: '/integration-marketplace', icon: StoreIcon },
+      { name: 'Field Mapping Playground', href: '/field-mapping', icon: ArrowRightLeftIcon },
+      { name: 'Integration Playground', href: '/integration', icon: PlugZapIcon },
+    ],
+  },
+  {
+    name: 'Automations',
+    items: [
+      { name: 'Automations', href: '/automations', icon: WorkflowIcon },
+      { name: 'Automation Hub', href: '/automation-hub', icon: LayoutGridIcon },
+      { name: 'Automation Playground', href: '/automation', icon: PackagePlusIcon },
+    ],
+  },
+  {
+    name: 'From Your App',
+    items: [
+      { name: 'ComponentKit Playground', href: '/component-kit', icon: FoldersIcon },
+      { name: 'App Event Playground', href: '/app-event', icon: ZapIcon },
+      { name: 'Request Playground', href: '/request', icon: WebhookIcon },
+      { name: 'Webhook Playground', href: '/webhook', icon: LinkIcon },
+    ],
+  },
+  {
+    name: 'AI',
+    items: [
+      { name: 'ComponentKit Chat', href: '/chat-component-kit', icon: MessageCircleIcon },
+      { name: 'MCP Chat', href: '/chat-mcp', icon: MessagesSquareIcon },
+      { name: 'Workflow Builder Agent', href: '/workflow-builder-agent', icon: BotIcon },
+    ],
+  },
 ]
 
 function classNames(...classes: string[]) {
@@ -87,29 +113,39 @@ export default function RootLayout({
 
               <nav className="flex flex-1 flex-col">
                 <ul role="list" className="flex flex-1 flex-col gap-y-7">
-                  <li>
-                    <ul role="list" className="-mx-2 space-y-1">
-                      {navigation.map((item) => {
-                        const isActive = pathname === item.href;
-                        return (
-                          <li key={item.name}>
-                            <Link
-                              href={item.href}
-                              className={classNames(
-                                isActive
-                                  ? 'bg-gray-800 text-white'
-                                  : 'text-gray-400 hover:text-white hover:bg-gray-800',
-                                'group flex gap-x-3 rounded-md p-2 text-sm leading-6 font-semibold'
-                              )}
-                            >
-                              <item.icon className="h-6 w-6 shrink-0" aria-hidden="true" />
+                  <li className="flex flex-col gap-y-5">
+                    {navigationGroups.map((group) => (
+                      <div key={group.name ?? 'main'}>
+                        {group.name && (
+                          <div className="mb-1 text-xs font-semibold uppercase leading-6 tracking-wide text-gray-500">
+                            {group.name}
+                          </div>
+                        )}
 
-                              {item.name}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                        <ul role="list" className="-mx-2 space-y-1">
+                          {group.items.map((item) => {
+                            const isActive = pathname === item.href;
+                            return (
+                              <li key={item.name}>
+                                <Link
+                                  href={item.href}
+                                  className={classNames(
+                                    isActive
+                                      ? 'bg-gray-800 text-white'
+                                      : 'text-gray-400 hover:text-white hover:bg-gray-800',
+                                    'group flex gap-x-3 rounded-md p-2 text-sm leading-6 font-semibold'
+                                  )}
+                                >
+                                  <item.icon className="h-6 w-6 shrink-0" aria-hidden="true" />
+
+                                  {item.name}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))}
                   </li>
 
                   <li className="-mx-6 mt-auto">

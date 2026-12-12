@@ -315,8 +315,6 @@ export function AutomationCodePlayground() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <h1 className="text-xl font-semibold">Automation Code Playground</h1>
-
       <CodeEditorCard
         deploying={deploying}
         description={

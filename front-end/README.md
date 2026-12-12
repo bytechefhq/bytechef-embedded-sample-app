@@ -39,7 +39,7 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `NEXT_PUBLIC_BYTECHEF_MCP_SERVER_URL` | *(empty)* | URL of a ByteChef MCP Server. Only needed for the **Chat MCP** page. |
 | `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages, and for the **Agent in this app** mode of the **Workflow Builder Agent** page. |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those chat pages use. |
-| `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Automation Code Playground** and **Integration Code Playground** pages to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
+| `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Code** tabs of the **Automation Playground** and **Integration Playground** to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
 | `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Triggers** tab of the **ComponentKit Playground** to verify trigger events. See [ComponentKit Playground: Triggers](#componentkit-playground-triggers). Never prefix it with `NEXT_PUBLIC_`. |
 | `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET` | *(none)* | The signing secret of the demo user's `sampleApp` connection, used server-side only by the **Workflow Builder Agent** page to verify the results and agent replies ByteChef posts back. Set the same value on the connection. Never prefix it with `NEXT_PUBLIC_`. |
 | `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | UUID of the agent workflow imported into ByteChef, which also names the demo user's provisioned reference to it, used server-side only by the **Agent in ByteChef** mode of the **Workflow Builder Agent** page to start the agent. See [Workflow Builder Agent](#workflow-builder-agent). |
@@ -92,17 +92,27 @@ callers can): every event goes to the environment webhook URL. A delivery that f
 red with the reason and answered `401`, which ByteChef does not retry. Without a configured secret the receiver answers
 `503`, which ByteChef retries up to three times before dropping the event.
 
+### Integration Playground
+
+The **Integration Playground** page (`/integration`) has two tabs. **Built in ByteChef** works with an integration built
+in ByteChef's editor: it lists the step to prepare a Gmail integration in **Embedded › Integrations** (with a sample
+workflow that answers a request with the connected user's latest emails), lets you pick an integration from
+`GET /api/embedded/v1/integrations`, link to the Integrations page to connect it, then enable one of its workflows on
+the connected user's instance and run it through its request trigger. **Code** (`/integration?tab=code`) is the code
+playground described below. The **Automation Playground** (`/automation`) has the same two tabs for catalog
+workflows. The old `/integration-code-playground` and `/automation-code-playground` URLs redirect to the **Code** tabs.
+
 ### Code playgrounds
 
-The **Automation Code Playground** and **Integration Code Playground** pages deploy a JavaScript code workflow you edit in
-the page, then let you run it - a catalog code project is provisioned as a reference for the demo user, a code
+The **Code** tabs of the **Automation Playground** and **Integration Playground** deploy a JavaScript code workflow you
+edit in the page, then let you run it - a catalog code project is provisioned as a reference for the demo user, a code
 integration is connected and has its workflow enabled on the demo user's integration instance. Both starters include a
 workflow started by the Gmail **New Email** trigger, one that calls the Gmail **Search Email** action, and one that posts
 each new email to the Slack channel in its `channel` input through a declared `slack` connection, so connect a Gmail
 account first. For the Slack workflow the catalog project binds one of the demo user's Slack connections, while the
 integration uses the Slack connection an administrator picks when enabling that workflow in the integration's instance
 configuration. A deploy therefore leaves the integration's Slack workflow disabled until an administrator picks that
-connection and sets its `channel` input. On the Automation Code Playground, put the input (and, optionally, which of
+connection and sets its `channel` input. On the Automation Playground's Code tab, put the input (and, optionally, which of
 the demo user's connections to use) in the provision body, for example
 `{"connections": {"slack": 57}, "inputs": {"channel": "C0123456"}}`: the page sends it with
 `POST /api/embedded/v1/automation/workflow-templates/{workflowUuid}/provision`, and for a reference that already exists
@@ -111,7 +121,8 @@ operation, so these pages call
 `POST /api/embedded/v1/automation-project-code-workflows/deploy` and
 `POST /api/embedded/v1/integration-code-workflows/deploy?enable=true` from Next.js route handlers
 (`src/app/api/code-playground/`) with a platform API key instead of the connected-user JWT. The key stays on the
-server; without it both pages show these setup steps instead of the editor.
+server; without it both Code tabs show these setup steps instead of the editor, and the Built in ByteChef
+tabs still work.
 
 1. Sign in to ByteChef as an administrator and switch to the environment set in `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`
    (an API key belongs to the environment it was created in).
@@ -124,7 +135,7 @@ server; without it both pages show these setup steps instead of the editor.
    BYTECHEF_PLATFORM_API_KEY=<your API key>
    ```
 
-A code integration is keyed by its component, so deploying the Integration Code Playground's starter (built on
+A code integration is keyed by its component, so deploying the Integration Playground Code tab's starter (built on
 `googleMail`) and the standalone `bytechef-embedded-integration-sample-code-workflow-javascript` sample update the same
 code integration. A visual Gmail integration you already have is left alone: the deploy creates or updates a separate
 code integration next to it, and the playground picks the one whose description matches the source.

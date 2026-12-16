@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useActivationDialog, useConnectDialog } from "@bytechef/embedded";
+import { useActivationDialog } from "@bytechef/embedded";
 
 import { BYTECHEF_APP_BASE_URL, BYTECHEF_ENVIRONMENT } from "@/lib/config";
 
@@ -32,49 +32,6 @@ export function ActivationDialogOpener({ jwtToken, onDone, workflowTemplateId }:
     openedRef.current = true;
 
     openDialog();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return null;
-}
-
-type ConnectDialogOpenerProps = {
-  integrationId: string;
-  jwtToken: string;
-  onDone: () => void;
-};
-
-// Opens the SDK connect dialog. The hook has no close callback, so watch its portal and report back once it empties.
-export function ConnectDialogOpener({ integrationId, jwtToken, onDone }: ConnectDialogOpenerProps) {
-  const { closeDialog, openDialog } = useConnectDialog({
-    baseUrl: BYTECHEF_APP_BASE_URL,
-    environment: BYTECHEF_ENVIRONMENT,
-    integrationId,
-    jwtToken,
-    toolsOnly: true,
-  });
-
-  useEffect(() => {
-    openDialog();
-
-    const observer = new MutationObserver(() => {
-      const portal = document.getElementById("connect-dialog-portal");
-
-      if (portal && portal.childNodes.length === 0) {
-        onDone();
-      }
-    });
-
-    const portal = document.getElementById("connect-dialog-portal");
-
-    if (portal) {
-      observer.observe(portal, { childList: true });
-    }
-
-    return () => {
-      observer.disconnect();
-      closeDialog();
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

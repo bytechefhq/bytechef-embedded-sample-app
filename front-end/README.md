@@ -231,6 +231,10 @@ environment as described under **Release templates to the environment** in [Code
   user's latest message. In **Runs in ByteChef** mode each message starts a new, stateless run, so the app cannot
   check it, and the rule is in the agent's prompt only.
 
+- **Connecting accounts.** In **Runs in this app** mode the chat shows a **Connect accounts** card when the workflow the
+  agent just built or changed uses an account the user has not connected. The card opens the Connect dialog of the
+  matching integration. An app without an integration in ByteChef cannot be connected from the card. In **Runs in
+  ByteChef** mode only the agent's text comes back, so there is no card.
 
 ## Running the Frontend
 

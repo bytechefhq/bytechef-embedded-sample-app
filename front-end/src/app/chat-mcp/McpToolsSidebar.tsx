@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { BotIcon, InfoIcon, Loader2Icon, PencilIcon, PlugIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
 
+import { ConnectDialogOpener } from "@/components/connect-dialog-opener";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,7 +23,7 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { ActivationDialogOpener, ConnectDialogOpener } from "./dialogOpeners";
+import { ActivationDialogOpener } from "./dialogOpeners";
 
 type McpToolSummary = {
   description?: string;
@@ -568,6 +569,7 @@ export function McpToolsSidebar({ className }: McpToolsSidebarProps) {
 
             void loadAll();
           }}
+          toolsOnly
         />
       )}
     </aside>

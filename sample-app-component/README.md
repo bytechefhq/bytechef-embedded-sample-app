@@ -80,7 +80,7 @@ Every call below acts as the demo user. Replace the hosts, the environment and t
        "parameters":{"baseUrl":"<this app, as ByteChef reaches it>","signingSecret":"whsec_<your secret>"}}'
    ```
 
-2. Import the agent workflow (copy it from the **Agent in ByteChef** setup card) into an admin Embedded automation
+2. Import the agent workflow (copy it from the **Runs in ByteChef** setup card) into an admin Embedded automation
    project, note its workflow UUID and publish the project. Then release it to the environment in
    `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`: on the project's **Configurations** tab create a configuration for that
    environment, enabled, pinned to the published version and with the agent workflow switched on, and on that
@@ -112,6 +112,6 @@ Every call below acts as the demo user. Replace the hosts, the environment and t
    curl http://localhost:3000/api/automation/workflows
    ```
 
-In the **Agent in ByteChef** mode each chat message starts a new, stateless run of the agent, so the sample app cannot
+In the **Runs in ByteChef** mode each chat message starts a new, stateless run of the agent, so the sample app cannot
 check that the user confirmed turning a workflow on or deleting it: there the rule that the agent asks first is in its
-prompt only. The **Agent in this app** mode enforces it on the app's server.
+prompt only. The **Runs in this app** mode enforces it on the app's server.

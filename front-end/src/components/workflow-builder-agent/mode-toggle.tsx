@@ -5,8 +5,8 @@ import { twMerge } from "tailwind-merge";
 export type AgentModeType = "bytechef" | "local";
 
 const MODES: { label: string; mode: AgentModeType }[] = [
-  { label: "Agent in ByteChef", mode: "bytechef" },
-  { label: "Agent in this app", mode: "local" },
+  { label: "Runs in ByteChef", mode: "bytechef" },
+  { label: "Runs in this app", mode: "local" },
 ];
 
 interface ModeTogglePropsI {

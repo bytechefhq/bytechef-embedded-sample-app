@@ -154,7 +154,7 @@ export default function AutomationsPage() {
 
                 <DropdownMenuItem onClick={() => router.push("/automations/chat")}>
                   <MessageSquareIcon className="h-4 w-4 mr-2" />
-                  New from Chat
+                  Build with ByteChef Copilot
                 </DropdownMenuItem>
 
                 <DropdownMenuItem onClick={() => router.push("/builder")}>

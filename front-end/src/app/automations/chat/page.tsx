@@ -24,7 +24,15 @@ export default function GenerateFromChatPage() {
   }, []);
 
   return (
-    <div className="flex h-screen w-full flex-col p-4">
+    <div className="flex h-[calc(100vh-2rem)] w-full flex-col">
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold">Build with ByteChef Copilot</h1>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          Chat with ByteChef&apos;s Copilot to build one workflow, then open it in the builder.
+        </p>
+      </div>
+
       <div className="mb-3 flex items-center justify-between gap-4">
         <details className="flex-1 text-sm">
           <summary className="cursor-pointer text-muted-foreground">System prompt (optional)</summary>

@@ -20,6 +20,7 @@ import {
   MessagesSquareIcon,
   PackagePlusIcon,
   PlugZapIcon,
+  SparklesIcon,
   SquareIcon,
   StoreIcon,
   UsersIcon,
@@ -73,11 +74,17 @@ const navigationGroups = [
     ],
   },
   {
-    name: 'AI',
+    name: 'Build workflows in chat',
     items: [
-      { name: 'ComponentKit Chat', href: '/chat-component-kit', icon: MessageCircleIcon },
+      { name: 'Build with ByteChef Copilot', href: '/automations/chat', icon: SparklesIcon },
+      { name: 'Build with Your Own Agent', href: '/workflow-builder-agent', icon: BotIcon },
+    ],
+  },
+  {
+    name: 'Use tools in chat',
+    items: [
       { name: 'MCP Chat', href: '/chat-mcp', icon: MessagesSquareIcon },
-      { name: 'Workflow Builder Agent', href: '/workflow-builder-agent', icon: BotIcon },
+      { name: 'ComponentKit Chat', href: '/chat-component-kit', icon: MessageCircleIcon },
     ],
   },
 ]

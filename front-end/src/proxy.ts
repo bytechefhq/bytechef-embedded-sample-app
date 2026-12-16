@@ -1,7 +1,8 @@
 // Guards the app when it is exposed through a tunnel (or reached as host.docker.internal): a remote caller may only
-// POST to the signed receivers, the Trigger API Playground's trigger events and the Workflow Builder Agent's results
-// and replies. Everything else - the pages, the live event stream, the subscription and code playground routes that
-// act as the demo user or with the platform API key - answers 404 unless the request comes from this machine.
+// POST to the signed receivers, the Trigger API Playground's trigger events and the results and replies of the
+// Build with Your Own Agent page. Everything else - the pages, the live event stream, the subscription and code
+// playground routes that act as the demo user or with the platform API key - answers 404 unless the request comes
+// from this machine.
 
 import { type NextRequest, NextResponse } from "next/server";
 

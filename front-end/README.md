@@ -36,13 +36,13 @@ does not fit. The `NEXT_PUBLIC_*` variables are read in `src/lib/config.ts`, `BY
 | `NEXT_PUBLIC_BACKEND_APP_BASE_URL` | `http://localhost:3001` | This sample's back-end, which signs the connected-user JWT (`POST /api/token`). |
 | `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT` | `DEVELOPMENT` | ByteChef environment every call targets: `DEVELOPMENT`, `STAGING` or `PRODUCTION`. Sent as the `X-ENVIRONMENT` header; integrations, connections and workflows are separate per environment. |
 | `NEXT_PUBLIC_BYTECHEF_EXTERNAL_USER_ID` | `1234567890` | Your app's id for the demo user. It becomes the JWT `sub` claim, so ByteChef scopes this user's connections and workflows to it. Change it to simulate a different end user. |
-| `NEXT_PUBLIC_BYTECHEF_MCP_SERVER_URL` | *(empty)* | URL of a ByteChef MCP Server. Only needed for the **Chat MCP** page. |
-| `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **Chat MCP** and **Chat Component Kit** pages, and for the **Agent in this app** mode of the **Workflow Builder Agent** page. |
+| `NEXT_PUBLIC_BYTECHEF_MCP_SERVER_URL` | *(empty)* | URL of a ByteChef MCP Server. Only needed for the **MCP Chat** page. |
+| `ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for the **MCP Chat** and **ComponentKit Chat** pages, and for the **Runs in this app** mode of the **Build with Your Own Agent** page. |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model those chat pages use. |
 | `BYTECHEF_PLATFORM_API_KEY` | *(none)* | Embedded API key of a ByteChef administrator, used server-side only by the **Code** tabs of the **Automation Playground** and **Integration Playground** to deploy code workflows. See [Code playgrounds](#code-playgrounds). Never prefix it with `NEXT_PUBLIC_`. |
 | `BYTECHEF_TRIGGER_EVENTS_SIGNING_SECRET` | *(none)* | The `whsec_...` signing secret from **Settings > Trigger Events** in ByteChef, used server-side only by the **Triggers** tab of the **ComponentKit Playground** to verify trigger events. See [ComponentKit Playground: Triggers](#componentkit-playground-triggers). Never prefix it with `NEXT_PUBLIC_`. |
-| `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET` | *(none)* | The signing secret of the demo user's `sampleApp` connection, used server-side only by the **Workflow Builder Agent** page to verify the results and agent replies ByteChef posts back. Set the same value on the connection. Never prefix it with `NEXT_PUBLIC_`. |
-| `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | UUID of the agent workflow imported into ByteChef, which also names the demo user's provisioned reference to it, used server-side only by the **Agent in ByteChef** mode of the **Workflow Builder Agent** page to start the agent. See [Workflow Builder Agent](#workflow-builder-agent). |
+| `WORKFLOW_BUILDER_AGENT_SIGNING_SECRET` | *(none)* | The signing secret of the demo user's `sampleApp` connection, used server-side only by the **Build with Your Own Agent** page to verify the results and agent replies ByteChef posts back. Set the same value on the connection. Never prefix it with `NEXT_PUBLIC_`. |
+| `WORKFLOW_BUILDER_AGENT_WORKFLOW_UUID` | *(none)* | UUID of the agent workflow imported into ByteChef, which also names the demo user's provisioned reference to it, used server-side only by the **Runs in ByteChef** mode of the **Build with Your Own Agent** page to start the agent. See [Build with Your Own Agent](#build-with-your-own-agent). |
 
 Example for ByteChef Cloud:
 
@@ -74,7 +74,7 @@ over the raw body, a 5 minute timestamp tolerance, and deduplication by `X-ByteC
      and allow-list `host.docker.internal`.
    A tunnel publishes the app on the internet. `src/proxy.ts` therefore answers `404` to every request that does not
    come from this machine (`localhost`, `127.0.0.1` or `::1`, with no `X-Forwarded-Host` pointing elsewhere), except
-   `POST /api/trigger-events` and the two signed receivers of the [Workflow Builder Agent](#workflow-builder-agent).
+   `POST /api/trigger-events` and the two signed receivers of the [Build with Your Own Agent](#build-with-your-own-agent).
    The pages, the live event stream and the routes that act as the demo user or with
    `BYTECHEF_PLATFORM_API_KEY` stay reachable only locally. Still stop the tunnel when the demo is over.
 3. In ByteChef, open **Settings > Trigger Events** for the environment in `NEXT_PUBLIC_BYTECHEF_ENVIRONMENT`, save the
@@ -206,10 +206,16 @@ automation from a description and opens it with the Copilot building it. Nothing
 when the ByteChef server has `bytechef.ai.copilot.enabled=true` and an AI provider enabled under **Settings > AI > AI
 Providers**. Without that, the builder has no Copilot item and the Hub has no **Create with AI** button.
 
-### Workflow Builder Agent
+### Build with ByteChef Copilot
 
-The **Workflow Builder Agent** page (`/workflow-builder-agent`) lets an agent build and manage the demo user's
-workflows, either as a workflow in ByteChef (**Agent in ByteChef**) or in this app's server (**Agent in this app**). The
+The **Build with ByteChef Copilot** page (`/automations/chat`) is a chat with ByteChef's Copilot that builds one workflow
+for the demo user. It needs the same Copilot setup on the ByteChef server as above. Opening the page creates an empty
+workflow for the chat to work on.
+
+### Build with Your Own Agent
+
+The **Build with Your Own Agent** page (`/workflow-builder-agent`) lets an agent build and manage the demo user's
+workflows, either as a workflow in ByteChef (**Runs in ByteChef**) or in this app's server (**Runs in this app**). The
 page's setup cards and `sample-app-component/README.md` list the steps; the agent workflow must be released to the
 environment as described under **Release templates to the environment** in [Code playgrounds](#code-playgrounds).
 
@@ -221,9 +227,10 @@ environment as described under **Release templates to the environment** in [Code
   other remote request. Both receivers check the signature, the 5 minute tolerance and that the same signature has not
   been received before.
 - **Confirmation.** Turning a workflow on and deleting it need the user's confirmation through a confirmation token. In
-  **Agent in this app** mode the app enforces it: the agent may pass a token only if a tool returned it before the
-  user's latest message. In **Agent in ByteChef** mode each message starts a new, stateless run, so the app cannot
+  **Runs in this app** mode the app enforces it: the agent may pass a token only if a tool returned it before the
+  user's latest message. In **Runs in ByteChef** mode each message starts a new, stateless run, so the app cannot
   check it, and the rule is in the agent's prompt only.
+
 
 ## Running the Frontend
 

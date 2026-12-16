@@ -63,6 +63,7 @@ export interface AutomationProjectComponent {
   icon: string;
   connectionRequired?: boolean;
   integrationId?: number | null;
+  provided?: boolean;
 }
 
 export interface AutomationProjectWorkflowTemplate {
@@ -145,6 +146,7 @@ export async function enableMcpWorkflow(workflowUuid: string, enable: boolean): 
 
 export interface Integration {
   category?: string;
+  componentName?: string;
   description?: string;
   icon?: string;
   id: number;

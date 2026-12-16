@@ -30,7 +30,10 @@ const EARLIER_TURN_CONFIRMATION_RULE =
   "expired, call the tool without a confirmationToken again and ask the user again. Never use a token for a workflow " +
   "other than the one you asked about.";
 
-function buildSystemPrompt(confirmationRule: string): string {
+const CONNECT_ACCOUNT_RULE =
+  "- When a tool says an app must be connected, tell the user to connect it with the card shown in this chat.";
+
+function buildSystemPrompt(confirmationRule: string, additionalRules: string[] = []): string {
   return [
     INTRODUCTION,
     "",
@@ -38,9 +41,12 @@ function buildSystemPrompt(confirmationRule: string): string {
     ...WORKING_RULES_BEFORE_CONFIRMATION,
     confirmationRule,
     ...WORKING_RULES_AFTER_CONFIRMATION,
+    ...additionalRules,
   ].join("\n");
 }
 
 export const WORKFLOW_BUILDER_SYSTEM_PROMPT = buildSystemPrompt(STATELESS_CONFIRMATION_RULE);
 
-export const LOCAL_WORKFLOW_BUILDER_SYSTEM_PROMPT = buildSystemPrompt(EARLIER_TURN_CONFIRMATION_RULE);
+export const LOCAL_WORKFLOW_BUILDER_SYSTEM_PROMPT = buildSystemPrompt(EARLIER_TURN_CONFIRMATION_RULE, [
+  CONNECT_ACCOUNT_RULE,
+]);

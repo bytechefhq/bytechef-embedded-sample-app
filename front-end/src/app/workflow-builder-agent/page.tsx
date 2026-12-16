@@ -9,6 +9,11 @@ import { SetupCard } from "@/components/workflow-builder-agent/setup-card";
 import { WorkflowsPanel } from "@/components/workflow-builder-agent/workflows-panel";
 import { useCallback, useState } from "react";
 
+const MODE_NOTES: Record<AgentModeType, string> = {
+  bytechef: "Each message starts a new run, and only the final reply comes back.",
+  local: "Replies stream in, and you see each tool call.",
+};
+
 export default function WorkflowBuilderAgentPage() {
   const [mode, setMode] = useState<AgentModeType>("bytechef");
   const [workflowsRefreshKey, setWorkflowsRefreshKey] = useState(0);
@@ -17,16 +22,20 @@ export default function WorkflowBuilderAgentPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Workflow Builder Agent</h1>
+      <div>
+        <h1 className="text-xl font-semibold">Build with Your Own Agent</h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Describe a workflow in plain words; the agent builds it for the connected user and its results show up here.
-          </p>
-        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your agent takes the request and has ByteChef build and manage the workflows.
+        </p>
+      </div>
 
+      <div className="flex flex-col items-start gap-2">
         <ModeToggle mode={mode} onModeChange={setMode} />
+
+        <p className="text-sm text-muted-foreground">
+          Same agent, same tools. Choose where it runs. {MODE_NOTES[mode]}
+        </p>
       </div>
 
       <SetupCard mode={mode} />

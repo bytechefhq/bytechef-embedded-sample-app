@@ -104,7 +104,7 @@ export function SetupCard({ mode }: SetupCardPropsI) {
             </li>
           </>
         }
-        title="Set up: Agent in ByteChef"
+        title="Set up: Runs in ByteChef"
       />
     );
   }
@@ -117,7 +117,7 @@ export function SetupCard({ mode }: SetupCardPropsI) {
         "This app enforces confirmation: the agent may turn a workflow on or delete it only with a confirmation " +
         "token a tool returned before your latest message, so it has to ask you first."
       }
-      title="Set up: Agent in this app"
+      title="Set up: Runs in this app"
     >
       <ol className="list-decimal space-y-1 pl-5 text-sm">
         <SharedSteps />
